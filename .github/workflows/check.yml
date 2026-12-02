@@ -20,3 +20,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --check maal/static/app.js
+      - run: node tests/ui.cjs

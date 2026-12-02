@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 from flask import Flask, jsonify, request
 from .categories import GROUPS
-from .ledger import classify, preview_csv, summary
+from .ledger import classify, preview_csv, summary, edit_account
 from .sample import sample
 
 
@@ -72,6 +72,15 @@ def create_app():
             state['transactions'] = updated
             state['revision'] += 1
             return jsonify(updated=len(set(ids)))
+
+    @app.post('/api/accounts/edit')
+    def account_edit():
+        values = body()
+        with lock:
+            fresh(values)
+            edit_account(state, values)
+            state['revision'] += 1
+            return jsonify(updated=True)
 
     @app.post('/api/import/preview')
     def preview():

@@ -25,4 +25,7 @@ def sample():
         row = dict(id=str(i+1), date=when, description=desc, amount=cents(amount),
                    account_id=account, status='posted', kind='unresolved', category='Uncategorized')
         rows.append(classify(row, category) if category else row)
-    return dict(revision=0, accounts=accounts, transactions=rows)
+    return dict(revision=0, accounts=accounts, transactions=rows,
+                inventory=[dict(id='collectible', name='Example collectible', value=125000),
+                           dict(id='metal', name='Example precious metal inventory', value=250000),
+                           dict(id='linked', name='Linked portfolio inventory', value=1840000, account_id='investing')])

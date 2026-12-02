@@ -81,7 +81,9 @@ def preview_csv(state, files, account_id):
 
 
 def summary(state):
-    posted = [t for t in state['transactions'] if t['status'] == 'posted']
+    accounts = [a for a in state['accounts'] if not a.get('hidden')]
+    ids = {a['id'] for a in accounts}
+    posted = [t for t in state['transactions'] if t['status'] == 'posted' and t['account_id'] in ids]
     income = sum(t['amount'] for t in posted if t['kind'] == 'income')
     spending = -sum(t['amount'] for t in posted if t['kind'] in ('expense', 'refund'))
     by_category = Counter()
@@ -89,6 +91,44 @@ def summary(state):
         if t['kind'] in ('expense', 'refund'):
             by_category[t['category']] -= t['amount']
     return dict(income=income, spending=spending, cash_flow=income-spending,
-                net_worth=sum(a['balance'] for a in state['accounts']),
+                net_worth=sum(a['balance'] for a in accounts),
+                allocation=asset_allocation(state),
                 review=sum(t['kind'] == 'unresolved' for t in posted),
                 categories=dict(by_category))
+
+
+ACCOUNT_TYPES = ('checking', 'savings', 'investment', 'other', 'credit')
+
+
+def edit_account(state, values):
+    old = next((a for a in state['accounts'] if a['id'] == values.get('id')), None)
+    if not old:
+        raise ValueError('Choose an account.')
+    name = values.get('name')
+    kind = values.get('type')
+    hidden = values.get('hidden')
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
+        raise ValueError('Use an account name of 1 to 100 characters.')
+    if kind not in ACCOUNT_TYPES or type(hidden) is not bool:
+        raise ValueError('Choose an account type and visibility.')
+    if (old['type'] == 'credit') != (kind == 'credit'):
+        raise ValueError('An edit cannot change an asset into a debt account or vice versa.')
+    old.update(name=name.strip(), type=kind, hidden=hidden)
+
+
+def asset_allocation(state):
+    groups = {key: dict(name=name, amount=0, entries=[]) for key,name in
+              [('liquid','Bank accounts / Liquid'), ('investment','Investment accounts / Illiquid'), ('other','Other assets')]}
+    for a in state['accounts']:
+        if a.get('hidden') or a['type']=='credit':
+            continue
+        key = 'liquid' if a['type'] in ('checking','savings') else 'investment' if a['type']=='investment' else 'other'
+        groups[key]['entries'].append(dict(name=a['name'],amount=a['balance']))
+        groups[key]['amount'] += a['balance']
+    for item in state.get('inventory', []):
+        # Linked items are already counted as accounts, including when hidden.
+        if item.get('account_id') or item.get('archived'):
+            continue
+        groups['other']['entries'].append(dict(name=item['name'],amount=item['value']))
+        groups['other']['amount'] += item['value']
+    return list(groups.values())

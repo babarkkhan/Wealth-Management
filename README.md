@@ -32,16 +32,22 @@ Linux/macOS:
 
 Open **http://127.0.0.1:8767**. The server binds only to loopback. Use fictional data in this demo; a shared or hosted application needs its own persistence, access controls and operational design.
 
+## Latest framework update
+
+Editable account labels and types, consistent account hiding, separate investment activity, grouped allocation with inventory, remembered amount privacy, and quieter desktop/mobile layouts. See [changes](docs/CHANGELOG.md).
+
 ## Explore the experience
 
 1. **Overview:** net worth, net spending, net cash flow and category breakdowns.
 2. **Transactions:** search, assign a category inline, or select several transactions and categorize them together.
 3. **Review:** classify repeated unresolved descriptions as one batch, separated by account and direction.
-4. **Accounts:** compare fictional asset and liability snapshots.
+4. **Accounts:** edit names and compatible account types; hide quiet accounts across totals, activity and review without deleting their records.
 5. **Import CSV:** select an account and drop several included sample files. Preview ready rows, invalid rows and possible duplicates before committing.
-6. **Hide amounts:** conceal displayed amounts in the main interface and import preview. This is a visual convenience, not encryption.
+6. **Hide amounts:** conceal displayed amounts in the main interface and import preview; the preference is remembered in this browser.
+7. **Asset allocation:** bank accounts / liquid, investment accounts / illiquid, and other assets, with expandable underlying records. Standalone fictional inventory is counted once; linked accounts are not duplicated.
+8. **Investments:** a separate view for investment-account activity and security movements.
 
-Start with `examples/activity.csv`; import it again to see duplicate detection. `examples/overlap.csv` demonstrates overlap within a multi-file batch. Imported rows remain unresolved until classified. The interface has no account creation, persistent rules or live synchronization in this starter.
+Start with `examples/activity.csv`; import it again to see duplicate detection. `examples/overlap.csv` demonstrates overlap within a multi-file batch. Imported rows remain unresolved until classified. The interface supports account editing, but has no account creation, persistent rules or live synchronization in this starter.
 
 ## Accounting conventions
 
@@ -50,7 +56,9 @@ Start with `examples/activity.csv`; import it again to see duplicate detection. 
 - Merchant refunds retain their expense category. Expense reimbursements reduce net spending.
 - Own-account transfers, card payments and investment movements do not count as spending.
 - Pending and unresolved activity is excluded from classified cash-flow totals. The review count stays visible.
-- Net worth uses separate signed balance snapshots; importing activity does not update balances.
+- Account net worth uses separate signed account snapshots; asset allocation also includes standalone inventory. Importing activity does not update balances.
+- Hidden accounts stay out of summaries, activity and review. They remain accessible in Accounts with Show hidden accounts.
+- Liquid/illiquid labels are configurable presentation groups, not a determination of how readily individual securities can be sold.
 - Duplicate checks flag an exact normalized combination of account, date, description and amount. They can exclude legitimate identical purchases and miss differently described duplicates. This is an extension point, not universal reconciliation.
 
 ## Build on it
@@ -71,6 +79,7 @@ See [architecture](docs/ARCHITECTURE.md), [extension roadmap](docs/ROADMAP.md) a
 ```sh
 python -m unittest discover -s tests -v
 node --check maal/static/app.js
+node tests/ui.cjs
 ```
 
 Use the virtual environment's Python executable if it is not activated. Node is optional for development checks and is not needed to run the app. CI runs the Python suite on Windows and Linux.

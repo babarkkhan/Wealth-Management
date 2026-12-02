@@ -1,0 +1,18 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const elements=new Map();
+const el=s=>{if(!elements.has(s))elements.set(s,{value:'',innerHTML:'',textContent:'',classList:{toggle(){}},setAttribute(){},addEventListener(){},showModal(){},close(){}});return elements.get(s);};
+const ctx=vm.createContext({Intl,Set,Map,Number,String,Math,console,localStorage:{getItem(){},setItem(){}},document:{querySelector:el,querySelectorAll:()=>[],addEventListener(){}},fetch:()=>new Promise(()=>{})});
+vm.runInContext(fs.readFileSync('maal/static/app.js','utf8'),ctx);
+const run=s=>vm.runInContext(s,ctx);
+run(`state={accounts:[{id:'cash',name:'Checking',type:'checking',balance:1000},{id:'quiet',name:'Hidden name',type:'investment',hidden:true,balance:9000},{id:'fund',name:'Portfolio',type:'investment',balance:2000}],transactions:[{id:'one',account_id:'cash',description:'Shop',kind:'expense',category:'Groceries',date:'2026-06-01'},{id:'two',account_id:'quiet',description:'Hidden activity',kind:'unresolved',category:'Uncategorized',date:'2026-06-01'},{id:'three',account_id:'fund',description:'Trade',kind:'investment',category:'Investments',date:'2026-06-01'}],summary:{allocation:[{name:'Other assets',amount:300,entries:[{name:'Example inventory',amount:300}]}]}}`);
+run("view='transactions'");assert.equal(run('rows().length'),1);
+run("view='investments'");assert.equal(run('rows()[0].description'),'Trade');
+run("view='review'");assert.equal(run('rows().length'),0);
+run("view='accounts'");assert.doesNotMatch(run('accounts()'),/Hidden name/);
+run('showHidden=true');assert.match(run('accounts()'),/Hidden name/);
+run("view='investments'");assert.doesNotMatch(JSON.stringify(run('rows()')),/Hidden activity/);
+run("state.accounts[0].name='<img src=x>';editAccount('cash')");assert.equal(el('#account-name').value,'<img src=x>');
+assert.match(run('accounts()'),/&lt;img src=x&gt;/);assert.doesNotMatch(run('accounts()'),/<img src=x>/);
+assert.match(run('allocation()'),/Example inventory/);assert.doesNotMatch(run('allocation()'),/Largest share|positive values only/);
+run('hidden=true');assert.doesNotMatch(run('allocation()'),/\$3\.00/);
+console.log('Account editing, safe rendering, hidden views, investment separation, allocation and amount privacy passed.');
