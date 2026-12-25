@@ -1,6 +1,13 @@
-# Framework updates
+# Wealth Management - Maal changelog
 
-## December 2026
+## 2026-12-25
+
+- Explore two years of fictional account balances in a chart or a daily table. Choose a range, inspect a date and compare the latest day with the whole period. The browser remembers your view.
+- Compare two purchase lots in Investing. Change the share count to preview proceeds and a gain or loss at a fixed example price. The demo cannot trade or calculate tax.
+- Hidden accounts drop out of both history and lot selection. Missing balances leave the history unavailable so gaps cannot appear as losses.
+- See [desktop and phone previews](../README.md#screenshots) with amounts hidden. The repository now uses the name **Wealth Management - Maal**.
+
+## Earlier in December 2026
 
 - Edit account names and compatible types from Accounts.
 - Hide accounts consistently across summaries, transaction lists and review.

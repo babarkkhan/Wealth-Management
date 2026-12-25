@@ -5,3 +5,50 @@
 .allocation{border-top:1px solid var(--line,#e4e7e5);padding:14px 0}.allocation summary{display:flex;justify-content:space-between;gap:16px;cursor:pointer;font-weight:600}.allocation .breakdown{padding-left:16px}.allocation summary span{overflow-wrap:anywhere}#account-form{display:grid;gap:16px}#account-form label{display:grid;gap:7px}#account-form .select-all{display:flex}.account{flex-wrap:wrap}.account button{margin-left:auto}@media(max-width:600px){.allocation summary{font-size:14px}.account button{min-height:44px}}
 
 .account>strong{margin-left:auto;font-size:21px}@media(max-width:700px){nav button{font-size:11px;padding:8px 5px;min-width:0}.account>strong{font-size:18px}}
+
+:root{--green:#086957;--line:#dfe8e6;color:#153638;background:#f4f7f8}
+aside{background:#112f30;color:#e5f2f0;border:0}
+aside .brand{color:white}aside .brand span{color:#70e2b8}
+.eyebrow{color:#a3c6be}
+nav button[aria-current=page]{background:#baf5da;color:#103730}
+nav button:hover{color:#123432}
+.metrics>div{padding:16px 24px}
+.panel,.metrics{border-radius:16px;box-shadow:0 2px 4px #19373404}
+#notice:empty{display:none}
+.trend{margin-bottom:20px;min-width:0}
+.trend-head,.trend-foot,.paginator,.scenario{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.trend-head{margin-bottom:14px}
+.trend-head h2{margin:0}
+.trend-foot{border-top:1px solid var(--line);margin-top:14px;padding-top:14px;justify-content:start;gap:10px 28px}
+.trend-foot b{padding-left:6px;color:var(--green)}
+.options{display:flex;gap:3px;background:#edf4f3;padding:3px;border-radius:10px}
+.options button{min-height:36px;padding:5px 12px;color:#315551;font-size:13px;background:transparent;border:0}
+.options button:hover{background:#d6eee7}
+.options button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #14302c22;color:var(--green);font-weight:600}
+.ranges{background:none;padding:0}
+.ranges button[aria-pressed=true]{background:#114a42;color:white}
+.plot{position:relative;height:176px;margin:4px 6px}
+.plot svg,.plot input{width:100%;height:100%;display:block;position:absolute;inset:0}
+.plot input{margin:0;cursor:crosshair;appearance:none;background:none;border:0;padding:0}
+.plot input::-webkit-slider-thumb{appearance:none;background:#078668;border:2px solid white;width:12px;height:100%;box-shadow:0 0 0 1px #197d69;border-radius:10px}
+.plot input::-webkit-slider-runnable-track{height:12px}
+.plot input:not(:focus):not(:hover){opacity:0}
+.plot input::-moz-range-thumb{background:#078668;border:2px solid white}
+.ticks,.trend output,.trend-foot,.paginator{color:#4b6665;font-size:13px;font-variant-numeric:tabular-nums}
+.ticks{display:flex;justify-content:space-between}
+.trend table{width:100%;border-collapse:collapse;font-size:14px}
+.trend th,.trend td{border-bottom:1px solid var(--line);text-align:right;padding:9px 6px}
+.trend th:first-child,.trend td:first-child{text-align:left}
+.paginator{margin-top:12px}
+.scenario label{display:grid;gap:6px;font-size:13px}
+.scenario{justify-content:start}
+.scenario input{width:98px}
+@media(max-width:700px){
+ .trend{padding:16px}.trend-head{gap:9px}.trend h2{font-size:16px}
+ .options button{padding:5px 9px;min-height:38px;font-size:12px}
+ .ticks span:nth-child(even){display:none}
+ .ranges{width:100%}.ranges button{flex:1}
+ .metrics>div{padding:12px 16px}
+ .trend table,.trend-foot{font-size:12px}.trend td,.trend th{padding:8px 1px}
+ .plot{height:140px}.paginator button{padding-inline:7px}
+}

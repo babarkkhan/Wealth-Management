@@ -1,5 +1,22 @@
 """Entirely fictional examples, deliberately unrelated to a real household."""
+from datetime import date, timedelta
+from math import sin
 from .ledger import cents, classify
+
+
+def snapshots(accounts):
+    """Deterministic fictional series. The final sample ties to the account list."""
+    end = date(2026, 6, 25)
+    data = []
+    for offset in range(730, -1, -1):
+        changes = {
+            'everyday': round(-110 * offset + 38000 * sin(offset / 18)),
+            'investing': round(-810 * offset + 65000 * sin(offset / 40) + 35000 * sin(offset / 9)),
+            'card': round(24000 * sin(offset / 12)),
+        }
+        data.append(dict(date=(end - timedelta(days=offset)).isoformat(),
+                         balances={a['id']: a['balance'] + changes[a['id']] for a in accounts}))
+    return data
 
 
 def sample():
@@ -25,7 +42,10 @@ def sample():
         row = dict(id=str(i+1), date=when, description=desc, amount=cents(amount),
                    account_id=account, status='posted', kind='unresolved', category='Uncategorized')
         rows.append(classify(row, category) if category else row)
-    return dict(revision=0, accounts=accounts, transactions=rows,
+    return dict(revision=0, accounts=accounts, transactions=rows, history=snapshots(accounts),
+                lots=[dict(account_id='investing', name='Example index fund', acquired=day,
+                           shares=shares, unit_cost=cost, price=10000)
+                      for day, shares, cost in [('2024-07-01', 80, 7000), ('2025-12-15', 104, 10600)]],
                 inventory=[dict(id='collectible', name='Example collectible', value=125000),
                            dict(id='metal', name='Example precious metal inventory', value=250000),
                            dict(id='linked', name='Linked portfolio inventory', value=1840000, account_id='investing')])

@@ -2,6 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const elements=new Map();
 const el=s=>{if(!elements.has(s))elements.set(s,{value:'',innerHTML:'',textContent:'',classList:{toggle(){}},setAttribute(){},addEventListener(){},showModal(){},close(){}});return elements.get(s);};
 const ctx=vm.createContext({Intl,Set,Map,Number,String,Math,console,localStorage:{getItem(){},setItem(){}},document:{querySelector:el,querySelectorAll:()=>[],addEventListener(){}},fetch:()=>new Promise(()=>{})});
+vm.runInContext(fs.readFileSync('maal/static/history.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync('maal/static/app.js','utf8'),ctx);
 const run=s=>vm.runInContext(s,ctx);
 run(`state={accounts:[{id:'cash',name:'Checking',type:'checking',balance:1000},{id:'quiet',name:'Hidden name',type:'investment',hidden:true,balance:9000},{id:'fund',name:'Portfolio',type:'investment',balance:2000}],transactions:[{id:'one',account_id:'cash',description:'Shop',kind:'expense',category:'Groceries',date:'2026-06-01'},{id:'two',account_id:'quiet',description:'Hidden activity',kind:'unresolved',category:'Uncategorized',date:'2026-06-01'},{id:'three',account_id:'fund',description:'Trade',kind:'investment',category:'Investments',date:'2026-06-01'}],summary:{allocation:[{name:'Other assets',amount:300,entries:[{name:'Example inventory',amount:300}]}]}}`);
@@ -16,3 +17,21 @@ assert.match(run('accounts()'),/&lt;img src=x&gt;/);assert.doesNotMatch(run('acc
 assert.match(run('allocation()'),/Example inventory/);assert.doesNotMatch(run('allocation()'),/Largest share|positive values only/);
 run('hidden=true');assert.doesNotMatch(run('allocation()'),/\$3\.00/);
 console.log('Account editing, safe rendering, hidden views, investment separation, allocation and amount privacy passed.');
+
+run(`state.history=[{date:'2024-06-25',balances:{cash:300,quiet:2000,fund:800}},{date:'2026-06-25',balances:{cash:1000,quiet:1000,fund:2000}}];range='2Y';`);
+assert.equal(run("points()[0].value"),1100);
+assert.equal(run("points().at(-1).value"),3000);
+assert.equal(run("historyStart('2024-02-29','1Y')"),'2023-02-28');
+assert.equal(run("historyStart('2026-03-31','1M')"),'2026-02-28');
+assert.equal(run("historyStart('2026-03-31','YTD')"),'2025-12-31');
+assert.doesNotMatch(run("historyPanel()"),/\$/);
+assert.doesNotMatch(run("display='Table';historyPanel()"),/\$/);
+assert.match(run("hidden=false;historyPanel()"),/\$30\.00/);
+assert.match(run("saleText({price:200,unit_cost:300,shares:3},2)"),/-\$2\.00/);
+assert.match(run("saleText({price:200,unit_cost:300,shares:3},4)"),/Choose/);
+assert.equal(run("delete state.history[0].balances.fund;points().length"),0);
+console.log('History, privacy, complete coverage and illustrative lots passed.');
+run(`state.lots=[{account_id:'quiet',name:'Hidden holding'},{account_id:'fund',name:'Demo',acquired:'2026-04-01',price:100,unit_cost:20,shares:8}]`);
+assert.equal(run('visibleLots()[0].name'),'Demo');
+assert.doesNotMatch(run('hidden=true;lotPanel()'),/Hidden holding|\$/);
+assert.equal(run('state.accounts[2].hidden=true;lotPanel()'),'');
