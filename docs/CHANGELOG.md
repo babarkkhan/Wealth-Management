@@ -1,6 +1,14 @@
 # Wealth Management - Maal changelog
 
-## 2026-12-25
+## 2026-12-25 · Balance reconciliation and a clean start
+
+- Start with an empty workspace. Create an account and enter dated balances directly from the interface. The generated account history and holdings have been removed from startup. The screenshots illustrate a populated workspace.
+- Record competing observations for the same account and date. Statements, closing values, position snapshots and feed estimates retain their own records. The dashboard selects one and flags large discrepancies.
+- The history chart and table use dates shared by visible accounts. Change is measured against the previous comparable observation.
+- The lot calculator is now an extension for applications that supply holdings. The starter has no preloaded positions.
+- [Read the design decisions](ARCHITECTURE.md) and [try an example](../README.md#try-it).
+
+## 2026-12-25 · Chart and lot examples
 
 - Explore two years of fictional account balances in a chart or a daily table. Choose a range, inspect a date and compare the latest day with the whole period. The browser remembers your view.
 - Compare two purchase lots in Investing. Change the share count to preview proceeds and a gain or loss at a fixed example price. The demo cannot trade or calculate tax.

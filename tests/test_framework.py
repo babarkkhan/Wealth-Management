@@ -2,7 +2,7 @@ import unittest
 from copy import deepcopy
 from maal.app import create_app
 from maal.ledger import cents, classify, preview_csv, summary
-from maal.sample import sample
+from fixtures import sample
 
 
 class LedgerTests(unittest.TestCase):
@@ -73,7 +73,7 @@ class LedgerTests(unittest.TestCase):
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
-        self.client = create_app().test_client()
+        self.client = create_app(sample).test_client()
 
     def state(self):
         return self.client.get('/api/state').get_json()

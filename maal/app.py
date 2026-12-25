@@ -1,25 +1,31 @@
-"""Single-process, memory-only local demonstration. No identity or bank integration."""
+"""Single-process, memory-only local workspace. No identity or bank integration."""
 from copy import deepcopy
+from datetime import date
 from threading import RLock
 from urllib.parse import urlsplit
 from uuid import uuid4
 from flask import Flask, jsonify, request
 from .categories import GROUPS
-from .ledger import classify, preview_csv, summary, edit_account
-from .sample import sample
+from .ledger import ACCOUNT_TYPES, cents, classify, preview_csv, summary, edit_account
+from .valuations import project
 
 
-def create_app():
+def empty():
+    return dict(revision=0, accounts=[], transactions=[], observations=[], history=[],
+                alerts=[], lots=[], inventory=[])
+
+
+def create_app(initial=empty):
     app = Flask(__name__)
     app.config['MAX_CONTENT_LENGTH'] = 1_500_000
-    state = sample()
+    state = {**empty(), **initial()}
     lock = RLock()
 
     @app.before_request
     def local_boundary():
         # Network boundary only; this is not a login or a deployment security model.
         if request.host.split(':')[0] not in ('localhost', '127.0.0.1'):
-            return jsonify(error='This demo accepts loopback hosts only.'), 403
+            return jsonify(error='The workspace accepts loopback hosts only.'), 403
         if request.method == 'POST':
             origin = request.headers.get('Origin')
             if origin and urlsplit(origin).netloc != request.host:
@@ -55,7 +61,7 @@ def create_app():
 
     def fresh(values):
         if values.get('revision') != state['revision']:
-            raise ValueError('The demo changed. Refresh and preview again.')
+            raise ValueError('The workspace changed. Refresh and preview again.')
 
     @app.post('/api/categorize')
     def categorize():
@@ -72,6 +78,38 @@ def create_app():
             state['transactions'] = updated
             state['revision'] += 1
             return jsonify(updated=len(set(ids)))
+
+    @app.post('/api/observations')
+    def observe():
+        values = body()
+        with lock:
+            fresh(values)
+            candidate = deepcopy(state)
+            if len(candidate['observations']) >= 10000:
+                raise ValueError('Observation limit reached.')
+            key = values.get('account_id')
+            if key == 'new':
+                name, kind = values.get('name'), values.get('type')
+                if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100 or kind not in ACCOUNT_TYPES:
+                    raise ValueError('Choose an account name and type.')
+                key = uuid4().hex
+                candidate['accounts'].append(dict(id=key, name=name.strip(), type=kind))
+            if not any(a['id'] == key and not a.get('hidden') for a in candidate['accounts']):
+                raise ValueError('Select a visible account.')
+            day = date.fromisoformat(str(values.get('date'))).isoformat()
+            source = values.get('source')
+            if not isinstance(source, str):
+                raise ValueError('Choose a source.')
+            amount = cents(values.get('amount'))
+            selected = next(a for a in candidate['accounts'] if a['id'] == key)
+            if selected['type'] == 'credit' and amount > 0:
+                raise ValueError('Use a negative amount for debt owed.')
+            candidate['observations'].append(dict(account_id=key, date=day,
+                                                   source=source, amount=amount))
+            project(candidate)
+            candidate['revision'] += 1
+            state.update(candidate)
+            return jsonify(account_id=key)
 
     @app.post('/api/accounts/edit')
     def account_edit():
@@ -97,7 +135,7 @@ def create_app():
             if proposal['issues']:
                 raise ValueError('Fix invalid rows before importing this batch.')
             if len(state['transactions']) + len(proposal['rows']) > 10_000:
-                raise ValueError('Demo limit: 10,000 transactions.')
+                raise ValueError('The workspace holds up to 10,000 transactions.')
             state['transactions'].extend(dict(t, id=uuid4().hex) for t in proposal['rows'])
             state['revision'] += 1
             return jsonify(imported=len(proposal['rows']), duplicates=len(proposal['duplicates']))
@@ -107,7 +145,7 @@ def create_app():
         values = body()
         with lock:
             fresh(values)
-            replacement = sample()
+            replacement = {**empty(), **initial()}
             replacement['revision'] = state['revision'] + 1
             state.update(deepcopy(replacement))
             return jsonify(reset=True)

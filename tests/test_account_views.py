@@ -1,7 +1,7 @@
 import unittest
 from copy import deepcopy
 from maal.app import create_app
-from maal.sample import sample
+from fixtures import sample
 from maal.ledger import asset_allocation, edit_account, summary
 
 
@@ -41,7 +41,7 @@ class AccountViews(unittest.TestCase):
         self.assertEqual(data['accounts'][2]['balance'],before['accounts'][2]['balance'])
 
     def test_api_edit_revision_guard_and_stable_identity(self):
-        c=create_app().test_client()
+        c=create_app(sample).test_client()
         before=c.get('/api/state').json
         values=dict(revision=0,id='everyday',name=' My account ',type='savings',hidden=True)
         self.assertEqual(c.post('/api/accounts/edit',json=values).status_code,200)

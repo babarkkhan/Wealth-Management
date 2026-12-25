@@ -25,8 +25,9 @@ function points(){
   const days=dates.filter(row=>row.date>=start);
   const ids=state.accounts.filter(a=>!a.hidden).map(a=>a.id);
   // A missing account should never look like a drawdown to zero.
-  if(!ids.length||days.some(row=>ids.some(id=>!Number.isSafeInteger(row.balances[id]))))return [];
-  return days.map(row=>({date:row.date,value:ids.reduce((sum,id)=>sum+row.balances[id],0)}));
+  if(!ids.length)return [];
+  const complete=days.filter(row=>ids.every(id=>Number.isSafeInteger(row.balances[id])));
+  return complete.map(row=>({date:row.date,value:ids.reduce((sum,id)=>sum+row.balances[id],0)}));
 }
 
 function plot(data){
@@ -45,7 +46,7 @@ function plot(data){
 function historyTable(data){
   const start=indexPage*8;
   const slice=data.slice().reverse().slice(start,start+8);
-  return `<table><thead><tr><th>Date</th><th>Net worth</th><th>Day change</th></tr></thead><tbody>${slice.map((p,i)=>{
+  return `<table><thead><tr><th>Date</th><th>Net worth</th><th>Prior change</th></tr></thead><tbody>${slice.map((p,i)=>{
     const prev=data[data.length-start-i-2];
     return `<tr><td>${p.date}</td><td>${money(p.value)}</td><td>${prev?money(p.value-prev.value):'—'}</td></tr>`;
   }).join('')}</tbody></table>
@@ -55,7 +56,7 @@ function historyTable(data){
 }
 function historyPanel(){
   const data=points();
-  if(data.length<2)return '<section class="panel"><h2>Balance history</h2>No comparable balances.</section>';
+  if(data.length<2)return '<section class="panel"><h2>Balance history</h2>Record balances for every visible account on two or more shared dates.</section>';
   const latest=data.at(-1);
   const options=(keys,selected,key)=>keys.map(k=>`<button data-history-${key}="${k}" aria-pressed="${selected===k}">${k}</button>`).join('');
   return `<section class="panel trend"><div class="trend-head"><h2>Net worth history</h2>
@@ -63,7 +64,7 @@ function historyPanel(){
     <div class="trend-head"><div class="options ranges">${options(Object.keys(periods),range,'range')}</div>
     <output id="reading">${latest.date} · ${money(latest.value)}</output></div>
     ${display==='Chart'?plot(data):historyTable(data)}
-    <div class="trend-foot"><span>Day change <b>${money(latest.value-data.at(-2).value)}</b></span>
+    <div class="trend-foot"><span>Prior change <b>${money(latest.value-data.at(-2).value)}</b></span>
     <span>${range} change <b>${money(latest.value-data[0].value)}</b></span></div></section>`;
 }
 

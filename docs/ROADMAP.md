@@ -1,9 +1,9 @@
 # Extension roadmap
 
-The included code demonstrates the interaction and ledger foundations. These are future extension ideas, not implemented claims:
+These are possible extensions to the public framework.
 
 - Replace the memory store with a transactional database and a migration strategy.
-- Add account creation and importable dated balances with source reconciliation.
+- Add bulk observation imports and persistent review decisions for source differences.
 - Add generic import adapters for spreadsheets and verified document layouts.
 - Improve duplicate review with source provenance and reversible merge decisions.
 - Add explicit matching for both sides of an own-account transfer.

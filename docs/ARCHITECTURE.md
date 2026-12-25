@@ -1,24 +1,52 @@
-# Architecture
+# How Maal calculates a balance
 
-The browser calls a same-origin Flask API. One process owns a memory-only state object protected by a lock. The API returns a revision with each state. Mutations require the revision they were based on, so a stale browser cannot silently overwrite newer work.
+A ledger answers what moved. A valuation answers what an account was worth at a particular time. Maal records them separately so a transfer, purchase or price change cannot silently count twice.
 
 ```mermaid
 flowchart LR
-    UI[Responsive browser interface] --> API[Flask API]
-    API --> Core[Ledger and category primitives]
-    API --> Memory[In-memory demo state]
-    CSV[Fictional CSV samples] --> Preview[Preview and duplicate checks]
-    Preview --> API
+    CSV[CSV files] --> Preview[Validate and check overlap]
+    Preview --> Ledger[Classified transactions]
+    Ledger --> Spending[Spending and cash flow]
+    Sources[Dated observations] --> Selection[Select by account, date and source]
+    Selection --> History[Net worth history]
+    Selection --> Review[Balance differences]
 ```
 
-`GET /api/state` returns accounts, transactions, groups, revision and computed summary. `POST /api/categorize` validates every selected transaction before updating the batch. `POST /api/import/preview` parses all files without mutation. `POST /api/import/commit` reparses the supplied input, checks the revision, rejects a batch with invalid rows, and adds only unmatched rows. `POST /api/accounts/edit` validates a name, compatible account type and visibility without changing record identity or balances. `POST /api/reset` restores the fictional starting data.
+## Choosing a value
 
-All money is integer cents. JSON amounts returned by the API are cents; CSV amounts are decimal dollar strings. Account balances are signed: assets positive, liabilities negative. Transaction status and accounting kind are separate concepts. Category group headings cannot be selected as transaction categories.
+[The reconciliation function](../maal/valuations.py) keeps one selected observation per account and date. The latest revision of each source is considered. The original observations stay available in the workspace.
 
-The CSV schema is deliberately small: `date,description,amount`, in that exact order, with ISO dates and signed decimal amounts. Maximum six files, 200 KB per file and 1,000 rows per file; the demo ledger is capped at 10,000 transactions. File contents are not written to disk. Possible duplicates are excluded from commit; identical legitimate transactions need a more advanced reconciliation policy before real use.
+| Priority | Completed date | Current date |
+| --- | --- | --- |
+| 1 | Statement | Statement |
+| 2 | Daily close | Positions |
+| 3 | Positions | Daily close |
+| 4 | Feed estimate | Feed estimate |
 
-The interface uses native controls, labeled inputs, visible focus states, an accessible dialog, an amount-visibility switch and bottom navigation on small screens. User-controlled descriptions are escaped before HTML rendering. Only the boolean amount-visibility preference is persisted in local storage; no financial records are persisted in the browser.
+The account list uses each account's newest selected value. History uses only dates shared by all visible accounts. The table compares successive observations, which may be several days apart. Missing data never becomes a zero balance. The chart spaces observations evenly.
 
-The local host/origin checks are request boundaries, not user authentication. There are no identities, sessions, account credentials, login flows or provider-specific components. Do not deploy this unchanged as a multi-user or public financial application. Persistent storage, user isolation, migrations, backups and a deployment security model are intentionally left to an integrating application.
+Feed differences appear when the absolute gap reaches both 10,000 cents and 1% of the reference. The absolute threshold works even at a zero balance. Manual entries compare by valuation date. An adapter calling `reconcile` can supply a market date and a feed's `compare_on` field. For an overnight update, point to the applicable prior closing date. Use `None` when the observation is incomparable. This changes comparison only.
 
-Allocation combines visible asset accounts with standalone inventory. Linked inventory never adds an account balance again, even when the account is hidden. Account net worth remains an account-only measure.
+## Data and API
+
+The browser uses a same-origin Flask API. One process owns a lock and an in-memory workspace. Each write checks the revision so stale clients must refresh. Browser preferences remember amount visibility and chart settings.
+
+| Endpoint | Responsibility |
+| --- | --- |
+| `GET /api/state` | Return balances, observations, differences, activity, categories, summaries and revision. |
+| `POST /api/observations` | Create an account or append a dated balance and recompute valuations atomically. |
+| `POST /api/accounts/edit` | Update a name, compatible type or visibility while preserving account identity. |
+| `POST /api/import/preview` | Validate multiple files without changing the ledger. |
+| `POST /api/import/commit` | Reparse, reject invalid batches and add only unmatched activity. |
+| `POST /api/categorize` | Validate the whole selection before assigning a category. |
+| `POST /api/reset` | Clear the default workspace. |
+
+Money is held in integer USD cents. Enter amounts as decimal dollar strings. Assets are positive and debt owed is negative. Refunds keep the original expense category. Reimbursements offset spending. Transfers and securities movements stay separate from spending. Linked inventory is counted once.
+
+The CSV header is `date,description,amount` in that order. Use ISO dates and signed amounts. A batch accepts up to six files of 200 KB and 1,000 rows each. The workspace limits transactions and balance observations to 10,000 each. Duplicate checks compare account, date, normalized description and amount. Identical legitimate purchases can collide and changed descriptions can evade a match.
+
+## Extending the project
+
+A custom `create_app(initial)` factory can supply example inventory or lots. For the illustrative calculator, supply lots of one security with `account_id`, `name`, `acquired`, whole `shares` and per-share `unit_cost` and `price` in cents. It estimates gross proceeds and gain or loss before fees and tax.
+
+The public app runs on loopback with no account credentials. Its request checks do not establish user identity. Hiding amounts changes presentation only. Persistent storage, access control, migrations and backup recovery are responsibilities of a deployment.

@@ -52,3 +52,11 @@ nav button:hover{color:#123432}
  .trend table,.trend-foot{font-size:12px}.trend td,.trend th{padding:8px 1px}
  .plot{height:140px}.paginator button{padding-inline:7px}
 }
+
+#observe-dialog{max-width:500px}
+#observe-dialog label{margin:12px 0;font-size:14px}
+#observe-dialog input,#observe-dialog select{width:100%;min-width:0;font-size:16px}
+#observe-dialog p{font-size:13px;color:var(--muted)}
+#observe-dialog #observe-error{color:#a72125}
+#observe-dialog .primary{width:100%}
+#observe-dialog [hidden]{display:none}

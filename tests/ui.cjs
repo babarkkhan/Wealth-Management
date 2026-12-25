@@ -29,7 +29,7 @@ assert.doesNotMatch(run("display='Table';historyPanel()"),/\$/);
 assert.match(run("hidden=false;historyPanel()"),/\$30\.00/);
 assert.match(run("saleText({price:200,unit_cost:300,shares:3},2)"),/-\$2\.00/);
 assert.match(run("saleText({price:200,unit_cost:300,shares:3},4)"),/Choose/);
-assert.equal(run("delete state.history[0].balances.fund;points().length"),0);
+assert.equal(run("delete state.history[0].balances.fund;points().length"),1);
 console.log('History, privacy, complete coverage and illustrative lots passed.');
 run(`state.lots=[{account_id:'quiet',name:'Hidden holding'},{account_id:'fund',name:'Demo',acquired:'2026-04-01',price:100,unit_cost:20,shares:8}]`);
 assert.equal(run('visibleLots()[0].name'),'Demo');

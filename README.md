@@ -1,27 +1,41 @@
 # Wealth Management - Maal
 
-Explore two years of net worth, review spending by merchant and compare investment lots in a small, runnable personal finance app.
+Maal is an open-source personal finance framework for tracking spending, reconciling investment balances and exploring net worth over time. Built with Python, Flask and JavaScript, it runs locally in a browser with no external services.
 
-[What's changed](docs/CHANGELOG.md) · [Run locally](#try-it) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
+[Try it](#try-it) · [Design decisions](docs/ARCHITECTURE.md) · [Changelog](docs/CHANGELOG.md) · [Roadmap](docs/ROADMAP.md)
+
+## The problem
+
+A credit card payment can look like a second expense. Two exports can include the same purchase. An overnight portfolio estimate can disagree with a closing statement. Maal separates activity from valuation and keeps the evidence behind each balance so you can explain how the numbers changed.
 
 ## Screenshots
 
-All records are fictional. Amounts are hidden in every preview.
+These illustrations use temporary examples with all amounts hidden. A fresh workspace starts empty.
 
-![Overview with a two-year net worth trend and a choice of chart or daily table](docs/screenshots/overview.jpg)
+![Net worth over two years with a chart, table and date controls](docs/screenshots/overview.jpg)
 
 <details>
-<summary>Desktop transaction list and mobile review</summary>
+<summary>Review purchases on desktop and mobile</summary>
 
-![Search and assign categories across multiple transactions](docs/screenshots/activity.jpg)
+![Search transactions and assign a category to several at once](docs/screenshots/activity.jpg)
 
-<img src="docs/screenshots/mobile.jpg" width="300" alt="Phone view of transactions grouped for review">
+<img src="docs/screenshots/mobile.jpg" width="280" alt="Group repeated purchases by description on a phone">
 
 </details>
 
+## What works today
+
+| Workflow | How Maal handles it |
+| --- | --- |
+| Import activity | Drop multiple CSV files, preview invalid rows and exclude likely duplicates before committing. |
+| Review spending | Classify purchases inline or in batches. Group repeated descriptions by account and direction. Separate reimbursements, transfers and investments from ordinary spending. |
+| Track wealth | Record dated balances, group assets and switch between a chart and a table for periods up to two years. Hide an account across summaries and review. |
+| Reconcile sources | Retain competing observations, choose a value by source and surface material differences. A late feed update cannot displace a statement for the same date. |
+| Work across devices | Use the responsive interface with keyboard controls, phone navigation and remembered amount visibility. |
+
 ## Try it
 
-Use Python 3.11 or newer on Windows, Linux or macOS. No JavaScript build step or paid service is needed. The demo runs in memory and resets when the server restarts.
+Python 3.11 or newer and Git are enough to run the app. The interface has no front-end build step.
 
 ```sh
 git clone https://github.com/babarkkhan/Wealth-Management-Maal.git
@@ -43,45 +57,26 @@ On Linux or macOS
 .venv/bin/python run.py
 ```
 
-Open **http://127.0.0.1:8767**. The server binds only to loopback. Use fictional data in this demo. A shared or hosted application needs its own persistence, access controls and operational design.
+Open [the local workspace](http://127.0.0.1:8767). Use example values only. The single-process server keeps records in memory and clears them on restart. It has no authentication, durable storage, live bank connection or trading access.
 
-## Explore the experience
+### A five-minute walkthrough
 
-1. In **Overview**, switch between Chart and Table. Choose a period from one month to two years, then drag across the chart or use the arrow keys to inspect a date.
-2. In **Review**, assign both cafe purchases in one batch. Groups respect account and payment direction. Use **Activity** to search or edit individual purchases.
-3. In **Investing**, choose a purchase date and change the share count. Compare the proceeds and gain or loss for the same quantity at a fixed fictional price. This example excludes fees and tax. It has no live pricing or trading connection.
-4. In **Accounts**, edit a label or hide an account. Watch its effect on history, allocation and activity. Show hidden accounts to bring it back.
-5. Use **Hide amounts** to mask currency amounts in the interface and import preview. The browser remembers this preference. Descriptions and relative chart shapes remain visible.
-6. Drag the example files into **Import CSV** to preview valid rows, duplicates and errors before saving.
+1. Choose **Add account**. Enter a checking account name, a date and an example statement balance.
+2. In **Accounts**, record a feed estimate for the same date that differs by more than 1% and 100 USD. **Overview** keeps the statement balance and shows the difference. Add another date to see the trend.
+3. Choose **Import CSV** and try [activity.csv](examples/activity.csv) together with [overlap.csv](examples/overlap.csv). Inspect the duplicate preview before saving.
+4. Open **Review** to assign categories. Compare spending with net worth. Importing purchases changes activity totals while the dated balances remain independent.
 
-Start with `examples/activity.csv`; import it again to see duplicate detection. `examples/overlap.csv` demonstrates overlap within a multi-file batch. Imported rows remain unresolved until classified. The interface supports account editing, but has no account creation, persistent rules or live synchronization in this starter.
+## Build on Maal
 
-## Accounting conventions
+- **A budgeting tool** can use the [ledger](maal/ledger.py) and [category catalog](maal/categories.py) to calculate monthly totals and set spending targets.
+- **A portfolio tracker** can supply dated observations to the [valuation engine](maal/valuations.py). A data adapter can specify the comparable closing date for an overnight update.
+- **An investment planning tool** can supply holdings to the [lot calculator](maal/static/history.js) to compare hypothetical proceeds and gains by purchase date. The starter has no preloaded portfolio or tax engine.
 
-- Amounts are integer cents internally. This starter reports in USD only.
-- Expenses/outflows are negative. Income and refunds are positive.
-- Merchant refunds retain their expense category. Expense reimbursements reduce net spending.
-- Own-account transfers, card payments and investment movements do not count as spending.
-- Pending and unresolved activity is excluded from classified cash-flow totals. The review count stays visible.
-- Account net worth uses separate signed account snapshots. Asset allocation also includes standalone inventory. Importing activity does not update balances.
-- Hidden accounts stay out of summaries, activity and review. They remain accessible in Accounts with Show hidden accounts.
-- Liquid/illiquid labels are configurable presentation groups, not a determination of how readily individual securities can be sold.
-- Duplicate checks flag an exact normalized combination of account, date, description and amount. They can exclude legitimate identical purchases and miss differently described duplicates. This is an extension point, not universal reconciliation.
+Before handling real records, design access controls, encrypted persistence, backups and recovery for your environment. See [architecture and limits](docs/ARCHITECTURE.md) and [security](SECURITY.md).
 
-## Build on it
+## Development
 
-| Module | Responsibility |
-|---|---|
-| `maal/ledger.py` | Amount validation, classification, totals and CSV previews |
-| `maal/categories.py` | Editable groups, leaf categories and icons |
-| `maal/sample.py` | Entirely fictional starting records |
-| `maal/app.py` | Small Flask API, in-memory state and revision guards |
-| `maal/static/` | Responsive HTML, CSS and JavaScript |
-| `tests/` | Accounting, atomic updates, imports and request-boundary checks |
-
-See [architecture](docs/ARCHITECTURE.md), [extension roadmap](docs/ROADMAP.md) and [contribution guidance](CONTRIBUTING.md). The core direction is explainable classification, review before uncertain imports, clear distinction between spending and money movement, and easy desktop/mobile use.
-
-## Tests
+With the virtual environment active, run the Python suite and JavaScript checks. Node is only needed for development checks.
 
 ```sh
 python -m unittest discover -s tests -v
@@ -90,10 +85,4 @@ node --check maal/static/app.js
 node tests/ui.cjs
 ```
 
-Use the virtual environment's Python executable if it is not activated. Node is optional for development checks and is not needed to run the app. CI runs the Python suite on Windows and Linux.
-
-## Scope and license
-
-This repository has independent history and includes only the public starter. It does not include private application history, operational notes, statement samples or bank-specific adapters. No upstream build-guide text or third-party design assets are distributed. Icons are Unicode glyphs. The app uses system fonts. There are no external analytics or frontend CDN requests.
-
-MIT licensed. Fork it, adapt the catalog, replace the in-memory store and build your own integrations.
+[CI](https://github.com/babarkkhan/Wealth-Management-Maal/actions) runs on Windows and Linux. Contributions are welcome under the [MIT license](LICENSE). See [contribution guidance](CONTRIBUTING.md).
