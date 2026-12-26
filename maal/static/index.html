@@ -8,7 +8,7 @@
 <div id="create-fields"><label>Account name<input name="name" maxlength="100" placeholder="Everyday checking"></label>
 <label>Type<select name="type"><option value="checking">Checking</option><option value="savings">Savings</option><option value="investment">Investment</option><option value="credit">Credit card</option><option value="other">Other asset</option></select></label></div>
 <label>Valuation date<input name="date" type="date" required></label>
-<label>Source<select name="source"><option value="statement">Statement</option><option value="close">Daily close</option><option value="positions">Current positions</option><option value="feed">Feed estimate</option></select></label>
+<label>Source<select name="source"><option value="statement">Statement</option><option value="history">Account value history</option><option value="close">Performance value</option><option value="positions">Current positions</option><option value="feed">Feed estimate</option></select></label>
 <label>Balance in USD<input type="number" required step="0.01" name="amount"></label>
 <p>Use a negative balance for money owed. Use example values only.</p><p id="observe-error" role="alert"></p>
 <button class="primary">Save balance</button></form></dialog>

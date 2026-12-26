@@ -1,5 +1,10 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-25 - Historical balance sources
+
+- Record account value history separately from performance figures that may include accrued income.
+- Keep large differences visible even when the feed supplies the selected balance. Adapters can assign an overnight update to its valuation date without losing the original observation.
+
 ## 2026-12-25 · Balance reconciliation and a clean start
 
 - Start with an empty workspace. Create an account and enter dated balances directly from the interface. The generated account history and holdings have been removed from startup. The screenshots illustrate a populated workspace.

@@ -18,14 +18,15 @@ flowchart LR
 
 | Priority | Completed date | Current date |
 | --- | --- | --- |
-| 1 | Statement | Statement |
-| 2 | Daily close | Positions |
-| 3 | Positions | Daily close |
-| 4 | Feed estimate | Feed estimate |
+| 1 | Account value history | Account value history |
+| 2 | Statement | Statement |
+| 3 | Feed estimate | Positions |
+| 4 | Performance value | Feed estimate |
+| 5 | Positions | Performance value |
 
 The account list uses each account's newest selected value. History uses only dates shared by all visible accounts. The table compares successive observations, which may be several days apart. Missing data never becomes a zero balance. The chart spaces observations evenly.
 
-Feed differences appear when the absolute gap reaches both 10,000 cents and 1% of the reference. The absolute threshold works even at a zero balance. Manual entries compare by valuation date. An adapter calling `reconcile` can supply a market date and a feed's `compare_on` field. For an overnight update, point to the applicable prior closing date. Use `None` when the observation is incomparable. This changes comparison only.
+Differences against an independent source appear when the absolute gap reaches both 10,000 cents and 1% of the reference. The absolute threshold works even at a zero balance. Manual entries compare by valuation date. An adapter calling `reconcile` can supply a market date and a feed's `compare_on` field. For an overnight update, point to the applicable prior closing date. Use `None` when the observation is incomparable. This changes comparison only. Set a feed's `valuation_date` when the day the value represents is known. This selects the correct day in the chart while keeping the receipt date in the original record. Alerts include the observation, reference and signed difference. A performance figure may include accrued income, so keep it separate from the account balance.
 
 ## Data and API
 

@@ -30,7 +30,7 @@ These illustrations use temporary examples with all amounts hidden. A fresh work
 | Import activity | Drop multiple CSV files, preview invalid rows and exclude likely duplicates before committing. |
 | Review spending | Classify purchases inline or in batches. Group repeated descriptions by account and direction. Separate reimbursements, transfers and investments from ordinary spending. |
 | Track wealth | Record dated balances, group assets and switch between a chart and a table for periods up to two years. Hide an account across summaries and review. |
-| Reconcile sources | Retain competing observations, choose a value by source and surface material differences. A late feed update cannot displace a statement for the same date. |
+| Reconcile sources | Retain competing observations, choose a value by source and surface material differences. For the same date, account value history takes precedence over statements, followed by feed estimates and performance values. |
 | Work across devices | Use the responsive interface with keyboard controls, phone navigation and remembered amount visibility. |
 
 ## Try it

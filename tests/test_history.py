@@ -41,9 +41,24 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(chosen['a', later]['source'], 'feed')
         self.assertFalse(alerts)
         rows.append(row('statement', d, 250000))
-        self.assertEqual(reconcile(rows, later)[1][0]['difference'], -25000)
+        self.assertEqual(sorted(a['difference'] for a in reconcile(rows, later)[1]), [-30000, -25000])
         rows[2]['compare_on'] = None
-        self.assertFalse(reconcile(rows, later)[1])
+        self.assertEqual([a['observation']['source'] for a in reconcile(rows, later)[1]], ['close'])
+
+    def test_history_and_feed_priority_keep_comparisons_independent(self):
+        day = '2025-01-02'
+        feed = dict(account_id='a', source='feed', amount=140000, date='2025-01-03', valuation_date=day)
+        rows = [feed, dict(account_id='a', source='close', amount=100000, date=day)]
+        chosen, alerts = reconcile(rows)
+        self.assertEqual(list(chosen), [('a', day)])
+        self.assertEqual(chosen['a', day]['source'], 'feed')
+        self.assertEqual(feed['date'], '2025-01-03')
+        self.assertEqual(alerts[0]['difference'], 40000)
+        rows.append(dict(account_id='a', source='statement', amount=145000, date=day))
+        rows.append(dict(account_id='a', source='history', amount=146000, date=day))
+        chosen, alerts = reconcile(rows)
+        self.assertEqual(chosen['a', day]['source'], 'history')
+        self.assertEqual([a['difference'] for a in alerts], [-46000])
 
     def test_reject_unusable_observation(self):
         c = create_app().test_client()
