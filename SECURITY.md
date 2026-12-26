@@ -1,7 +1,7 @@
-# Workspace security and data handling
+# Security
 
-The workspace starts empty. Use illustrative values only. Records live in memory. It has no user authentication or persistent financial storage. The supplied launcher binds to loopback and the API rejects non-loopback Host headers and cross-origin writes. These boundaries do not make it a production or shared-host application.
+Use a private OS account and follow the [setup and backup guide](docs/SETUP.md). Keep the server on loopback. The optional HTTPS mode depends on a correctly configured identity proxy. The app has one owner and has not undergone an independent security audit.
 
-Do not use real financial data or expose the development server publicly. Build an appropriate storage, access-control and recovery design first. Amount hiding only changes displayed text. It does not remove amounts from API responses or process memory.
+Treat workspace files, encryption keys, exports, tokens, logs and provider responses as sensitive. Amount masking leaves descriptions and account labels visible. Use a fresh workspace with fictional examples for screenshots.
 
-Use private GitHub vulnerability reporting for a suspected vulnerability if available. Do not post sensitive records, credentials or exploit details involving someone else's system in a public issue.
+For a suspected vulnerability, use GitHub's private vulnerability reporting option if available. Otherwise request a private contact channel without posting details. Never include credentials or financial data. If a connector secret was exposed, revoke it at the provider and issue a replacement.

@@ -1,9 +1,11 @@
 # Contributing
 
-Use fictional data only in source, fixtures, screenshots, issues and pull requests. Never include financial exports, account numbers, credentials or operational configuration.
+Follow the [local setup](README.md#run-locally). Use a separate empty workspace. From the checkout with the virtual environment active, run these checks with Python and Node.js 22.
 
-For each user-facing update, add a dated entry to [the changelog](docs/CHANGELOG.md). When a pictured screen changes, capture it again from a disposable example workspace with amounts hidden. Inspect each image before submitting.
+```sh
+python -m pip install -r requirements.txt pytest
+python -m pytest -q
+node tests/ui.cjs
+```
 
-Run the Python tests and JavaScript syntax check before submitting a change. Add tests for accounting invariants, batch atomicity or parsing boundaries when changing those behaviors. Describe what works today separately from future roadmap items.
-
-Keep changes independent of any particular household, institution or identity provider. Keep category labels understandable, amounts represented exactly, and uncertain records visible for review. Any new dependency should have a clear purpose and a compatible license.
+Use invented fixtures. Never include real bank responses, identifiers, screenshots of personal workspaces, secrets, exports or deployment configuration. Test a repeat import and the failure path when changing reconciliation. Include a dated [changelog](docs/CHANGELOG.md) entry and update setup instructions when behavior changes. See [Security](SECURITY.md) for sensitive reports.

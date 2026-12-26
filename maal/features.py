@@ -1,0 +1,195 @@
+"""Routes sharing the application's authentication, CSRF and revision safeguards."""
+from flask import jsonify, request
+from . import model as m, ownership, transfers, duplicates, zakat, planning, history, coverage, monthly
+
+
+def state(data):
+    visible = ownership.visible(data)
+    return dict(zakat=zakat.view(data), transfers=transfers.candidates(visible), duplicates=duplicates.candidates(visible),
+                unassigned=sum(ownership.owner(a)=='unassigned' for a in visible['accounts']))
+
+
+def register(app, vault, mutate, body):
+    @app.post('/api/history/review')
+    def review_entry():
+        from . import history_review
+        values = body()
+        return mutate(lambda d:history_review.review(d, values))
+
+    @app.post('/api/import/<batch_id>/repair/preview')
+    def statement_repair_preview(batch_id):
+        from . import statement_repair
+        return jsonify(statement_repair.preview(vault.read(), batch_id, body()))
+
+    @app.post('/api/import/<batch_id>/repair/restore')
+    def statement_repair_restore(batch_id):
+        from . import statement_repair
+        values = body()
+        return mutate(lambda d: statement_repair.restore(d, batch_id, values))
+
+    @app.get('/api/planning/monthly')
+    def monthly_budget():
+        return jsonify(monthly.report(ownership.visible(vault.report_snapshot()),request.args.get('month',m.today()[:7]),
+                       m.choice(request.args.get('scope','household'),ownership.SCOPES)))
+
+    @app.post('/api/planning/<record_id>/month')
+    def monthly_adjustment(record_id):
+        v=body();return mutate(lambda d:planning.adjust_month(d,record_id,v))
+
+    @app.get('/api/coverage')
+    def coverage_report():
+        try: year=int(request.args.get('year',m.today()[:4]))
+        except (ValueError,TypeError):raise ValueError('Choose a valid year.')
+        scope=m.choice(request.args.get('scope','household'),ownership.SCOPES)
+        return jsonify(coverage.report(ownership.visible(vault.report_snapshot()),year,scope))
+
+    @app.post('/api/coverage/<account_id>/range')
+    def coverage_range(account_id):
+        v=body();return mutate(lambda d:coverage.profile(d,account_id,v))
+
+    @app.post('/api/coverage/<account_id>/confirm')
+    def coverage_confirm(account_id):
+        v=body();return mutate(lambda d:coverage.confirm(d,account_id,v))
+
+    @app.post('/api/history/preview')
+    def history_preview():
+        v=body()
+        return jsonify(history.preview(vault.read(),v.get('bundle')))
+
+    @app.post('/api/history/import')
+    def history_import():
+        v=body()
+        def change(d):
+            check=history.preview(d,v.get('bundle'))
+            if v.get('confirmed_digest')!=check['digest']:
+                raise ValueError('Preview and confirm this exact history bundle first.')
+            return history.apply(d,v['bundle'])
+        return mutate(change)
+
+    @app.patch('/api/accounts/<account_id>/ownership')
+    def account_owner(account_id):
+        values=body()
+        return mutate(lambda d:ownership.assign(d,account_id,values))
+
+    @app.post('/api/transfers/settings')
+    def transfer_settings():
+        values=body(); enabled=values.get('automatic_transfers')
+        if type(enabled) is not bool:
+            raise ValueError('Choose whether automatic transfer pairing is enabled.')
+        def change(d):
+            d.setdefault('matching',{})['automatic_transfers']=enabled
+            m.audit(d,'transfer_automation_changed',str(enabled))
+        return mutate(change)
+
+    @app.post('/api/transfers/pair')
+    def pair():
+        v=body()
+        return mutate(lambda d:transfers.pair(d,v.get('ids'),fx_confirmed=v.get('fx_confirmed') is True))
+
+    @app.post('/api/transfers/<pair_id>/unpair')
+    def unpair(pair_id):
+        body()
+        return mutate(lambda d:transfers.unlink(d,pair_id))
+
+    @app.post('/api/transfers/reject')
+    def reject_transfer():
+        v=body()
+        def change(d):
+            ids=v.get('ids')
+            if not isinstance(ids,list) or len(ids)!=2 or not all(isinstance(i,str) for i in ids) or len(set(ids))!=2 or any(not any(t['id']==i for t in d['transactions']) for i in ids):
+                raise ValueError('Choose two existing entries.')
+            d.setdefault('transfer_pairs',[]).append(dict(id=m.uid(),ids=ids,status='rejected'))
+            m.audit(d,'transfer_suggestion_rejected',','.join(ids))
+        return mutate(change)
+
+    @app.post('/api/duplicates/merge')
+    def merge():
+        v=body()
+        return mutate(lambda d:duplicates.merge(d,v.get('keep_id'),v.get('remove_id')))
+
+    @app.post('/api/duplicates/distinct')
+    def distinct():
+        v=body()
+        def change(d):
+            ids=v.get('ids')
+            if not isinstance(ids,list) or len(ids)!=2 or not all(isinstance(i,str) for i in ids) or len(set(ids))!=2 or any(not any(t['id']==i for t in d['transactions']) for i in ids):
+                raise ValueError('Choose two existing transactions.')
+            d.setdefault('distinct_transactions',[]).append(sorted(ids))
+            m.audit(d,'transactions_confirmed_distinct',','.join(ids))
+        return mutate(change)
+
+    @app.post('/api/duplicates/<archive_id>/undo')
+    def undo_merge(archive_id):
+        body()
+        return mutate(lambda d:duplicates.undo_merge(d,archive_id))
+
+    @app.post('/api/zakat/items')
+    def item_add():
+        v=body()
+        return mutate(lambda d:zakat.save_item(d,v))
+
+    @app.patch('/api/zakat/items/<item_id>')
+    def item_edit(item_id):
+        v=body()
+        return mutate(lambda d:zakat.save_item(d,v,item_id))
+
+    @app.post('/api/zakat/items/<item_id>/archive')
+    def item_archive(item_id):
+        body()
+        def change(d):
+            item=next((i for i in d.get('zakat_items',[]) if i['id']==item_id),None)
+            if not item: raise ValueError('Item not found.')
+            item['archived']=True; m.audit(d,'zakat_item_archived',item_id)
+        return mutate(change)
+
+    @app.post('/api/zakat/assessments')
+    def assessment_add():
+        v=body()
+        return mutate(lambda d:zakat.save_assessment(d,v))
+
+    @app.patch('/api/zakat/assessments/<assessment_id>')
+    def assessment_edit(assessment_id):
+        v=body()
+        return mutate(lambda d:zakat.save_assessment(d,v,assessment_id))
+
+    @app.post('/api/zakat/assessments/<assessment_id>/finalize')
+    def assessment_finalize(assessment_id):
+        body()
+        return mutate(lambda d:zakat.finalize(d,assessment_id))
+
+    @app.post('/api/zakat/payments')
+    def payment_add():
+        v=body()
+        return mutate(lambda d:zakat.add_payment(d,v))
+
+    @app.post('/api/zakat/assessments/<assessment_id>/settlement')
+    def settlement(assessment_id):
+        v=body()
+        return mutate(lambda d:zakat.set_settlement(d,assessment_id,v))
+
+    @app.post('/api/zakat/payments/<payment_id>/void')
+    def payment_void(payment_id):
+        body()
+        def change(d):
+            p=next((p for p in d.get('zakat_payments',[]) if p['id']==payment_id),None)
+            if not p: raise ValueError('Payment not found.')
+            p['void']=True; m.audit(d,'zakat_payment_voided',payment_id)
+        return mutate(change)
+
+    @app.post('/api/planning')
+    def planning_add():
+        v=body()
+        return mutate(lambda d:planning.save(d,v))
+
+    @app.patch('/api/planning/<record_id>')
+    def planning_edit(record_id):
+        v=body()
+        return mutate(lambda d:planning.save(d,v,record_id))
+
+    @app.post('/api/planning/<record_id>/delete')
+    def planning_delete(record_id):
+        body()
+        def change(d):
+            d['planning_records']=[r for r in d.get('planning_records',[]) if r['id']!=record_id]
+            m.audit(d,'planning_record_removed',record_id)
+        return mutate(change)

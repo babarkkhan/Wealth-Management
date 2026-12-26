@@ -1,5 +1,13 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-26 - Self-hosted release
+
+- The app now saves your ledger between sessions. Set a local password on first launch or use a trusted HTTPS proxy. Existing clones should [reinstall dependencies and restart](../README.md#upgrading).
+- [Connect SimpleFIN](SIMPLEFIN.md), map each account once and review exceptions. Bank sync and manual imports work together.
+- Review merchants in groups, build a monthly budget, check historical coverage and explore how balances change over time.
+- Import open lots and historical balances from CSV. Compare sale scenarios with optional paper-market quotes. The planner cannot place trades.
+- Added an installation test that connects a simulated bank, restarts Maal and checks a repeat sync.
+
 ## 2026-12-25 - Historical balance sources
 
 - Record account value history separately from performance figures that may include accrued income.
