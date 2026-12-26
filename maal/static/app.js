@@ -172,7 +172,7 @@ function updateSelection(){
 function render(){
  if(accountFilter&&!reportAccount(state.accounts.find(a=>a.id===accountFilter)))accountFilter='';
  updateReportControls();
- const scopeControl=$('#owner-scope');if(scopeControl){scopeControl.value=page==='zakat'?'household':reportScope;scopeControl.disabled=page==='zakat';}
+ const scopeControl=$('#owner-scope');if(scopeControl){const householdOnly=page==='zakat'||page==='tax';scopeControl.value=householdOnly?'household':reportScope;scopeControl.disabled=householdOnly;}
  $('#add-transaction').classList.toggle('hidden',!['transactions','investments'].includes(page));
  $('#open-import').classList.toggle('hidden',page==='imports');
  $('#hidden-account-control').classList.toggle('hidden',page!=='accounts'||!state.accounts.some(a=>a.hidden));
@@ -182,6 +182,7 @@ function render(){
  document.querySelectorAll('.nav').forEach(x=>{x.classList.toggle('active',x.dataset.page===page);x.setAttribute('aria-current',x.dataset.page===page?'page':'false');const slot=x.querySelector('[data-nav-icon]');if(slot)slot.innerHTML=icon(x.dataset.page);});
  $('#content').innerHTML=({overview:overviewView,accounts:accountsView,transactions:transactionsView,investments:investmentsView,imports:importsView,settings:settingsView,banks:bankView,guide:guideView,...extraViews})[page]();
  updateSelection();
+ if(page==='tax')void loadTaxPlan();
  if(page==='investments'&&typeof investmentMarket!=='undefined')void investmentMarket.update();
 }
 function balanceReview(includeReviewed=false){

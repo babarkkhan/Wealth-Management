@@ -47,6 +47,7 @@ Stop the old process, back up any saved workspace, then run `git pull --ff-only 
 
 - **Track accounts.** Link bank feeds, set account types and owners, hide an account from totals while keeping it synced, and check for missing history.
 - **Reconcile records.** Combine posted activity with CSV, Excel and supported text PDF statements. Review duplicate candidates, transfers and refunds. Build recurring category rules.
+- **Estimate federal tax.** [Tax planning](docs/TAX_PLANNING.md) covers a 2026 joint scenario, IRA contributions, foreign exclusions and assumption review.
 - **Plan.** Explore historical net worth, cash flow, asset allocation, monthly budgets and zakat estimates. Household, Primary and Partner are reporting views under one login.
 - **Review investments.** Import holdings and lots, compare sale scenarios and optionally request IEX quotes with Alpaca paper credentials. Maal has no trading or payment controls.
 - **Use your own services.** Optional AI review uses your own OpenAI project key. Read the data-sharing details before connecting. The default local installation needs no third-party credentials.

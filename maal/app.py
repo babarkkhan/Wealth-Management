@@ -263,6 +263,7 @@ def create_app(config=None):
         sms = sab_sms.status(data)
         data['portfolios'] = portfolios.views(data)
         data['quotes'] = quotes_status
+        data.pop("_tax2026", None)
         data.pop("_simplefin", None)
         data.pop("_sms", None)
         metal_status = metals.status(data)
@@ -735,6 +736,8 @@ def create_app(config=None):
         return jsonify(url="/oauth2/sign_out" if mode == "production" else "/")
 
     from . import investment_files
+    from . import tax_plan
+    tax_plan.register(app, vault, mutate, body)
     investment_files.register(app, vault, mutate, body)
     features.register(app, vault, mutate, body)
     return app

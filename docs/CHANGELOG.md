@@ -1,5 +1,11 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-26 - Federal tax planning
+
+- [Plan a joint US federal return for 2026](TAX_PLANNING.md). Check income, exclusions, family credits, payments and direct Roth eligibility.
+- Track each spouse's contributions separately from conversions. Review dates, sources and uncertain deposits before including them.
+- Preview a change without writing to the ledger. A corrected deposit reopens its tax decision.
+
 ## 2026-12-26 - Self-hosted release
 
 - The app now saves your ledger between sessions. Set a local password on first launch or use a trusted HTTPS proxy. Existing clones should [reinstall dependencies and restart](../README.md#upgrading).

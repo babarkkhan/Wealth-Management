@@ -22,7 +22,7 @@ Object.assign(pageLabels,{
 });
 let activityMode='all',groupIncludeInvestments=false;
 const uiViews=new Map();
-const uiPageFamily=p=>['transactions','review','matching'].includes(p)?'transactions':['accounts','banks','imports','coverage'].includes(p)?'accounts':['zakat','budget'].includes(p)?'planning':p;
+const uiPageFamily=p=>['transactions','review','matching'].includes(p)?'transactions':['accounts','banks','imports','coverage'].includes(p)?'accounts':['zakat','budget','tax'].includes(p)?'planning':p;
 const uiStatus=t=>t.source_changed?'Bank correction':t.status==='pending'?'Pending':needsReview(t)?'Needs category':t.kind==='transfer'?'Transfer':t.kind==='investment'?'Investment':t.kind==='loan_principal'?'Loan principal':'Posted';
 const uiReviewReason=t=>t.source_changed?'The bank changed this record. Check the date and amount.':t.status==='pending'?'Awaiting posting; excluded from reports.':t.kind==='unresolved'?'Choose what this payment was for.':needsCategoryReview(t)?'Choose a current category.':'';
 function uiSaveView(){
@@ -105,7 +105,7 @@ render=function(){
  const syncStatus=$('#home-sync-status');
  if(syncStatus){syncStatus.classList.toggle('hidden',page!=='overview');syncStatus.textContent=uiHomeSyncStatus();syncStatus.title='Last successful fetch into Maal. Bank data may update less frequently.';}
  $('#subtitle').classList.add('hidden');$('#eyebrow').classList.add('hidden');
- const tabs=family==='transactions'?uiActivityTabs():family==='accounts'?uiAccountTabs():family==='planning'?uiTabs([['budget','Monthly budget'],['planning','Plans & history'],['zakat','Zakat']],page,'Planning views'):'';
+ const tabs=family==='transactions'?uiActivityTabs():family==='accounts'?uiAccountTabs():family==='planning'?uiTabs([['budget','Monthly budget'],['planning','Plans & history'],['tax','Tax planning'],['zakat','Zakat']],page,'Planning views'):'';
  document.querySelector('#section-navigation')?.remove();
  if(tabs)$('#report-filters').insertAdjacentHTML('beforebegin',`<div id="section-navigation">${tabs}</div>`);
  $('#mobile-nav')?.remove();
