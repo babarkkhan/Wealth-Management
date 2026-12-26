@@ -1,0 +1,37 @@
+.sc-grid{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:20px;align-items:start}
+.sc-toolbar,.sc-line,.sc-check summary,.sc-grid .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sc-toolbar{margin:8px 0 20px;align-items:end;flex-wrap:wrap}
+.sc-toolbar label{margin:0;width:min(100%,345px)}
+.sc-toolbar select{width:100%;margin-top:5px}
+.sc-grid .card{min-width:0;margin:0}
+.sc-grid .card+.card{margin-top:0}
+.sc-grid .card-head{flex-wrap:wrap}
+.sc-grid small,.sc-grid p,.sc-date,.sc-entry small,.sc-credit>span{display:block;color:#53645e;font-size:13px;line-height:1.55;font-weight:400}
+.sc-grid small,.sc-date{margin-top:4px}
+.sc-summary,.sc-perk,.sc-body,.sc-check summary{padding:16px 20px}
+.sc-summary{background:#f3f7f4;color:#365747}
+.sc-check,.sc-perk+.sc-perk,.sc-entry{border-top:1px solid #e4eae7}
+.sc-perk,.sc-body,.sc-line span,.sc-line strong{min-width:0;overflow-wrap:anywhere}
+.sc-line+.sc-line,.sc-feed,.sc-credit,.sc-perk .sc-line:last-child{margin-top:10px}
+.sc-entry{padding:10px 0}
+.sc-entry strong,.sc-pill{flex-shrink:0}
+.sc-check summary,.sc-feed summary,#sc-form summary{cursor:pointer}
+.sc-check summary::-webkit-details-marker{display:none}
+.sc-check summary:after{content:'+';font-size:20px;color:#52665c}
+.sc-check[open] summary:after{content:'−'}
+.sc-check[open] summary,.sc-check summary:hover{background:#f7faf8}
+.sc-check .sc-pill{margin-left:auto}
+.sc-pill{font-size:12px;font-weight:600;padding:4px 9px;border-radius:8px;background:#eff1f4;color:#374151}
+.sc-ok{color:#176342;background:#e6f5eb}
+.sc-warn{color:#884709;background:#fff0d9}
+.sc-date b{color:#884709}
+.sc-credit{font-size:20px;font-weight:600}
+.sc-credit>span{display:inline;color:inherit;font-size:inherit;font-weight:inherit}
+.sc-credit>span:last-child{font-size:14px;font-weight:400}
+.sc-body .section-actions{margin-top:16px}
+.sc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sc-fields input{min-width:0;width:100%}
+#sc-form details{margin:16px 0}
+#sc-form summary{font-weight:600;margin-bottom:10px}
+@media(max-width:840px){.sc-grid{grid-template-columns:minmax(0,1fr);gap:12px}.sc-grid section:last-child{order:-1}.sc-summary,.sc-perk,.sc-body,.sc-check summary{padding:14px}.sc-line,.sc-check summary{flex-wrap:wrap}.sc-grid .link-button{min-height:40px}}
+@media(max-width:500px){.sc-fields{grid-template-columns:1fr;gap:0}}

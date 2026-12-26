@@ -1,5 +1,11 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-26 - Statements and card benefits
+
+- Check posted transactions against supported statements and activity exports. Home flags differences as the ledger changes.
+- Match each imported line to at most one existing posting. Repeated purchases and withdrawals keep their own places in the ledger.
+- Track card credits, renewal dates, activation deadlines and points in **Statements & benefits**.
+
 ## 2026-12-26 - Federal tax planning
 
 - [Plan a joint US federal return for 2026](TAX_PLANNING.md). Check income, exclusions, family credits, payments and direct Roth eligibility.

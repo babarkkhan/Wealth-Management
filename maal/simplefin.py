@@ -257,6 +257,8 @@ def ingest(data, accounts, now):
                 # Provider corrections to money/date require another classification review.
                 financial_change = m.money(previous['amount']) != m.money(tx['amount']) or previous['date'] != tx['date']
                 if financial_change:
+                    if old.get('post_date'):
+                        old['post_date'] = tx['date']
                     old["previous_classification"] = {k: old[k] for k in ("kind", "category")}
                     old.update(kind="unresolved", reviewed=False, source_changed=True)
                 # A linked statement may use a different posting date. An unchanged
@@ -448,15 +450,21 @@ def queue_rows(data):
     sf = metadata(data)
     existing = Index(data['transactions'], bank_postings=True)
     rows = []
+    reserved = {}
     for tx in sorted(sf["queue"].values(), key=lambda t: (t["date"], t["source_id"]), reverse=True):
         mapping = sf["mapping"].get(tx["source_account"])
         if not mapping:
             continue
         aid = mapping["account_id"]
         row = {**tx, 'account_id': aid}
-        duplicate = existing.contains(row)
-        rows.append({**row, 'possible_duplicate': duplicate, 'duplicate_candidates': existing.matches(row),
-                     'issue': row.get('source_issue') or ('Possible duplicate: same account, date, amount and description' if duplicate else 'Awaiting automatic processing')})
+        # Reserve only one overlap per ledger posting within the same provider account.
+        used = reserved.setdefault(tx['source_account'], set())
+        matches = existing.matches(row, reserved=used)
+        if matches and matches[0]['id'] and not row.get('source_issue'):
+            used.add(matches[0]['id'])
+        duplicate = bool(matches)
+        rows.append({**row, 'possible_duplicate': duplicate, 'duplicate_candidates': matches,
+                     'issue': row.get('source_issue') or ('Possible duplicate: matching amount, merchant and posting or purchase date' if duplicate else 'Awaiting automatic processing')})
         existing.add(row)
     return rows
 
@@ -498,15 +506,13 @@ def review_queue(data, values):
 def process_queue(data):
     """Auto-save mapped new rows, holding ambiguous overlaps outside the ledger."""
     sf = metadata(data)
-    index = Index(data['transactions'], bank_postings=True)
     count = 0
-    for tid, source in list(sf['queue'].items()):
-        mapping = sf['mapping'].get(source['source_account'])
-        if not mapping:
+    for candidate in queue_rows(data):
+        if candidate.get('source_issue') or candidate['possible_duplicate']:
             continue
-        row = dict(source, account_id=mapping['account_id'])
-        if source.get('source_issue') or index.contains(row):
-            continue
+        tid = candidate['source_id']
+        source = sf['queue'][tid]
+        row = dict(source, account_id=candidate['account_id'])
         if len(data['transactions']) >= 50000:
             raise FeedError('Transaction limit reached; automatic bank updates could not be saved.')
         tx = classification.apply(data, m.transaction(row, data))
@@ -514,7 +520,6 @@ def process_queue(data):
         tx['automatic_import'] = True
         tx.update({k: source[k] for k in ('bank_payee', 'bank_memo') if k in source})
         data['transactions'].append(tx)
-        index.add(tx)
         del sf['queue'][tid]
         count += 1
     if count:

@@ -22,7 +22,7 @@ Object.assign(pageLabels,{
 });
 let activityMode='all',groupIncludeInvestments=false;
 const uiViews=new Map();
-const uiPageFamily=p=>['transactions','review','matching'].includes(p)?'transactions':['accounts','banks','imports','coverage'].includes(p)?'accounts':['zakat','budget','tax'].includes(p)?'planning':p;
+const uiPageFamily=p=>['transactions','review','matching'].includes(p)?'transactions':['accounts','banks','imports','coverage','statements'].includes(p)?'accounts':['zakat','budget','tax'].includes(p)?'planning':p;
 const uiStatus=t=>t.source_changed?'Bank correction':t.status==='pending'?'Pending':needsReview(t)?'Needs category':t.kind==='transfer'?'Transfer':t.kind==='investment'?'Investment':t.kind==='loan_principal'?'Loan principal':'Posted';
 const uiReviewReason=t=>t.source_changed?'The bank changed this record. Check the date and amount.':t.status==='pending'?'Awaiting posting; excluded from reports.':t.kind==='unresolved'?'Choose what this payment was for.':needsCategoryReview(t)?'Choose a current category.':'';
 function uiSaveView(){
@@ -95,7 +95,7 @@ function uiActivityTabs(){
  const current=page==='review'?'merchants':page==='matching'?'transfers':reviewOnly?'attention':activityMode;
  return uiTabs([['all','All activity'],['attention','Needs review',rows.filter(needsReview).length],['pending','Pending',rows.filter(t=>t.status==='pending').length],['merchants','By merchant'],['transfers','Transfers & duplicates']],current,'Transaction views');
 }
-function uiAccountTabs(){return uiTabs([['accounts','Balances'],['banks','Connections'],['imports','Import history'],['coverage','Coverage']],page,'Account views');}
+function uiAccountTabs(){return uiTabs([['accounts','Balances'],['banks','Connections'],['imports','Import history'],['statements','Statements & benefits'],['coverage','Coverage']],page,'Account views');}
 const uiBaseRender=render;
 render=function(){
  uiBaseRender();document.body.dataset.view=page;

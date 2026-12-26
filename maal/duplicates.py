@@ -12,6 +12,26 @@ def normalized(value):
     return re.sub(r'\s+', ' ', re.sub(r'[^\w\s]', ' ', str(value).casefold())).strip()
 
 
+def posting(row):
+    return row.get('post_date') or row['date']
+
+
+def same_payee(left, right):
+    a, b = normalized(left), normalized(right)
+    if a == b:
+        return bool(a)
+    # Feeds sometimes mask the middle digits of a reference.
+    for masked, full in ((a, b), (b, a)):
+        match = re.fullmatch(r'(.{3,}?)x{4,}(\d{4})', masked)
+        if match and re.fullmatch(re.escape(match[1]) + r'\d{4,}' + match[2], full):
+            return True
+    return False
+
+
+def has_posting(row):
+    return row.get('post_date') or row.get('simplefin_id') or row.get('source_id')
+
+
 class Index:
     def __init__(self, rows=(), *, bank_postings=False, manual=False, nearby_days=7):
         self.rows = defaultdict(list)
@@ -26,25 +46,40 @@ class Index:
 
     def add(self, row):
         self.rows[self.key(row)].append(row)
+        if not self.manual:
+            for on in {row.get('post_date'), row.get('purchase_date')} - {None, row['date']}:
+                self.rows[(row['account_id'], on, m.money(row['amount']))].append(row)
 
-    def matches(self, row, limit=20):
+    def matches(self, row, limit=20, reserved=()):
         aid, on, amount = self.key(row)
         day = date.fromisoformat(on)
         result = []
-        for offset in (range(-self.nearby_days, self.nearby_days+1) if self.manual else (0,)):
-            for other in self.rows.get((aid, (day+timedelta(days=offset)).isoformat(), amount), []):
+        dates = ([(day+timedelta(days=i)).isoformat() for i in range(-self.nearby_days, self.nearby_days+1)]
+                 if self.manual else dict.fromkeys((posting(row), on, row.get('purchase_date'))))
+        seen = set()
+        for candidate_date in dates:
+            for other in self.rows.get((aid, candidate_date, amount), []):
+                identity = other.get('id') or other.get('source_id') or id(other)
+                if identity in seen or identity in reserved:
+                    continue
+                seen.add(identity)
+                if not self.manual:
+                    if has_posting(row) and has_posting(other) and posting(row) != posting(other):
+                        continue
+                    if row.get('purchase_date') and other.get('purchase_date') and row['purchase_date'] != other['purchase_date']:
+                        continue
                 if row.get('id') and other.get('id') == row['id']:
                     continue
                 if not self.manual and distinct_file_rows(row, other):
                     continue
                 if self.bank_postings and distinct_bank_posting(row, other):
                     continue
-                same_description = bool(normalized(row.get('description'))) and normalized(row.get('description')) == normalized(other.get('description'))
+                same_description = same_payee(row.get('description', ''), other.get('description', ''))
                 if not self.manual and not same_description:
                     continue
-                exact = offset == 0 and same_description
+                exact = (not self.manual or other['date'] == on) and same_description
                 result.append(dict(id=other.get('id'), date=other['date'], description=other.get('description', ''),
-                                   reason='Same account, amount, date and normalized description' if exact else
+                                   reason='Same account, amount, purchase or posting date and matching description' if exact else
                                    f'Same account, amount and normalized description within {self.nearby_days} days' if same_description else
                                    'Amount/date only; description or reference differs',
                                    confidence='likely' if exact else 'possible' if same_description else 'weak'))
@@ -59,6 +94,9 @@ class Index:
 
 def distinct_file_rows(left, right):
     """A statement can contain multiple real postings with identical facts."""
+    a, b = left.get('verified_line'), right.get('verified_line')
+    if a and b and a[0] == b[0] and a[1] != b[1]:
+        return True
     def entries(tx):
         return {(s.get('import_id'), s.get('row')) for s in sources(tx)
                 if s['kind']=='file' and s.get('import_id') and s.get('row') is not None}
@@ -73,6 +111,18 @@ def distinct_bank_posting(row, other):
         return {(s.get('account'),s['id']) for s in sources(tx) if s['kind']=='bank' and s.get('id')}
     left,right=identities(row),identities(other)
     return any(a and a==b and i!=j for a,i in left for b,j in right) and not left.intersection(right)
+
+
+def allocate(rows, index):
+    """Each existing posting can cover only one line per source file."""
+    reserved = set()
+    for row in rows:
+        matches = index.matches(row, reserved=reserved)
+        if matches and matches[0]['id']:
+            reserved.add(matches[0]['id'])
+        row['possible_duplicate'] = bool(matches)
+        row['duplicate_candidates'] = matches
+        row['duplicate_review_required'] = bool(matches)
 
 
 def annotate_import(row, index):
@@ -94,7 +144,7 @@ def sources(tx):
 
 
 def snapshot(tx):
-    return {k: tx[k] for k in ('date', 'amount', 'description', 'bank_payee', 'bank_memo', 'status', 'occurred_at', 'posted_at') if k in tx}
+    return {k: tx[k] for k in ('date', 'amount', 'description', 'bank_payee', 'bank_memo', 'status', 'occurred_at', 'posted_at', 'purchase_date', 'post_date') if k in tx}
 
 
 def bank_ids(tx):
@@ -116,12 +166,18 @@ def set_sources(tx, entries):
 
 def link(data, source, target_id, provenance):
     target = next((t for t in data['transactions'] if t['id'] == target_id), None)
-    if target is None or not Index([target],manual=True).contains(source):
+    if target is None or not (Index([target],manual=True).contains(source) or Index([target]).contains(source)):
         raise ValueError('Choose a same-account, same-amount candidate within seven days.')
     if source.get('source_issue') or target.get('source_changed'):
         raise ValueError('Review the bank correction before linking records.')
+    if provenance['kind'] == 'bank' and distinct_bank_posting(source, target):
+        raise ValueError('Separate postings from the same provider need separate entries.')
     if provenance['kind'] == 'bank' and any(provenance['id'] in bank_ids(t) for t in data['transactions']):
         raise ValueError('This bank record is already linked.')
+    if provenance['kind'] == 'bank' and not target.get('post_date') and not bank_ids(target):
+        target.update(post_date=source['date'], purchase_date=target['date'])
+    if source.get('post_date') and not target.get('post_date') and not bank_ids(target):
+        target.update(post_date=source['post_date'], purchase_date=source['purchase_date'])
     set_sources(target, sources(target) + [{**provenance, 'snapshot':snapshot(source)}])
     if any(s['kind'] == 'sms' for s in target.get('sources', [])) and source.get('status') == 'posted':
         target['status'] = 'posted'  # Explicit statement/bank match confirms SMS posting.

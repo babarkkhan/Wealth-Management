@@ -13,7 +13,7 @@ from datetime import datetime, date
 from pathlib import Path
 from . import model as m
 from . import hsbc_pdf, file_accounts, brokerage_csv
-from .duplicates import Index, annotate_import
+from .duplicates import Index, allocate
 
 TYPES = ('.pdf', '.csv', '.tsv', '.xlsx', '.xls')
 
@@ -214,8 +214,7 @@ def preview(data, values, batch_items=()):
     if any(b['digest']==item['digest'] and b['account_id']==item['account_id'] and not b['undone'] for b in data['imports']):
         raise ValueError('This file/sheet was already imported. Undo that batch before replacing it.')
     index = Index(data['transactions'])
-    for row in item['rows']:
-        annotate_import(row, index)
+    allocate(item['rows'], index)
     return item
 
 

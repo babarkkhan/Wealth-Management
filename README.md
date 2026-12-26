@@ -52,6 +52,16 @@ Stop the old process, back up any saved workspace, then run `git pull --ff-only 
 - **Review investments.** Import holdings and lots, compare sale scenarios and optionally request IEX quotes with Alpaca paper credentials. Maal has no trading or payment controls.
 - **Use your own services.** Optional AI review uses your own OpenAI project key. Read the data-sharing details before connecting. The default local installation needs no third-party credentials.
 
+## Check statements and track benefits
+
+Open **Statements & benefits** and select a visible bank account or card.
+
+1. Import a supported checking statement PDF or a complete CSV or Excel export with both `Transaction Date` and `Post Date`. Map either column as the date. Maal retains both dates and compares posted activity over the file's date range. Filtered exports can cause a mismatch. If all lines already match, confirm the exclusions to save the check without adding transactions.
+2. For other statements, choose **Add statement** and enter the period and balances. Include debit and credit totals to catch errors that cancel each other out. Enter a card balance owed as a positive amount. Maal rechecks the period after ledger changes. Inspect differences before editing records. A recent bank feed balance may reflect a different cutoff.
+3. Choose **Add benefit** to record a deadline or points snapshot. For a recurring credit, enter the current period, limit and a distinctive phrase from a posted credit. Maal uses the higher of detected and manually confirmed usage. Home highlights approaching deadlines within 30 days. Update points, activations and renewal periods yourself. Maal does not sign in to rewards portals or redeem anything.
+
+![Statement checks and example card benefits with amounts hidden](docs/screenshots/statements.jpg)
+
 ![Overview with illustrative accounts and amounts hidden](docs/screenshots/overview.jpg)
 
 Screenshots use a disposable workspace. Nothing is preloaded. Reporting is USD-first. Institution coverage, feed history and statement formats vary. Verify reports and estimates against your original records. For access from a phone, use the [authenticated HTTPS setup](docs/SETUP.md#remote-access).

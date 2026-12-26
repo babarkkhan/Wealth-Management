@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
+from decimal import Decimal
 from . import model as m
 from . import classification, duplicates, file_accounts, valuations
 from .duplicates import Index
+from .reconciliation import activity
 
 
 def balance_conflict(data, item):
@@ -21,10 +23,10 @@ def review(data, items):
             raise ValueError('The batch includes an already imported or repeated file/sheet. Remove it before saving.')
         digests.add(identity)
         item['balance_conflict'] = balance_conflict(data, item)
+        duplicates.allocate(item['rows'], index)
         for row in item['rows']:
-            duplicates.annotate_import(row, index)
-        for row in item['rows']:
-            index.add(row)
+            if not row['possible_duplicate']:
+                index.add(row)
         item['revision'] = data['revision']
     return items
 
@@ -60,7 +62,10 @@ def save(data, items, selections, allow_duplicates=False, confirm_excluded=False
             raise ValueError('A source row can be imported or linked only once.')
         if len({x['target'] for x in links})!=len(links):
             raise ValueError('Separate rows in one file must link to separate ledger entries.')
-        if not rows and not add_balance and not links:
+        dual_dates = not is_pdf and bool(item['rows']) and all(t.get('post_date') for t in item['rows'])
+        duplicates.allocate(item['rows'], index)
+        evidence_only = dual_dates and confirm_excluded and all(t['possible_duplicate'] for t in item['rows'])
+        if not rows and not add_balance and not links and not evidence_only:
             raise ValueError('Select records or remove this file from the batch.')
         excluded = len(item['rows']) - len(rows) - len(links)
         if excluded and not confirm_excluded:
@@ -72,14 +77,14 @@ def save(data, items, selections, allow_duplicates=False, confirm_excluded=False
         added=[]
         for i in rows:
             source = item['rows'][i]
-            matches = index.matches(source)
+            matches = source['duplicate_candidates']
             if any(c['confidence'] != 'weak' for c in matches) and not allow_duplicates:
                 raise ValueError('Possible duplicate selected. Exclude it or explicitly confirm it is a separate transaction.')
             tx = {k:v for k,v in source.items() if k not in ('possible_duplicate','duplicate_candidates','duplicate_review_required','row')}
             classification.apply(data, tx)
             tx.update(import_id=item['id'], source_row=source['row'])
             data['transactions'].append(tx)
-            if allow_duplicates:
+            if allow_duplicates or not matches:
                 # Explicitly confirmed separate purchases should not return to duplicate review.
                 decisions = data.setdefault('distinct_transactions', [])
                 for candidate in index.matches(source, limit=50000):
@@ -106,6 +111,14 @@ def save(data, items, selections, allow_duplicates=False, confirm_excluded=False
             total_count=len(item['rows']),excluded_count=excluded,
             at=datetime.now(timezone.utc).isoformat(),undone=False,
             **{k:item[k] for k in ('mapping','date_format','amount_mode','reverse_sign','delimiter','source_type','statement','filename','sheet','account_identity','account_currency') if k in item}))
+        if is_pdf and item.get('source_type') != 'schwab_pdf':
+            data['imports'][-1]['statement_fingerprint'] = activity(item['rows'])['fingerprint']
+        if dual_dates:
+            dates = [t['post_date'] for t in item['rows']]
+            totals = activity(item['rows'])
+            data['imports'][-1]['activity_check'] = dict(
+                source='File activity', start=min(dates), end=max(dates), activity_only=True,
+                opening='0.00', closing=m.money(sum(Decimal(t['amount']) for t in item['rows'])), **totals)
         m.audit(data,'import_committed',item['id'])
         total += len(rows)
     return total

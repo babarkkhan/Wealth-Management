@@ -157,8 +157,8 @@ def preview_import(data, values):
                      and b["digest"] == digest and not b.get("undone")), None)
     if previous:
         raise ValueError("This exact file was already imported for this account. Undo that import before remapping it.")
-    from .duplicates import Index
-    seen = Index(data["transactions"])
+    from .duplicates import Index, allocate
+    dual = {'Transaction Date','Post Date'} <= set(headers) and mapping['date'] in ('Transaction Date','Post Date')
     rows, errors = [], []
     for i, source_row in enumerate(source):
         try:
@@ -179,13 +179,16 @@ def preview_import(data, values):
             tx = transaction({"account_id": values["account_id"],
                               "date": datetime.strptime(source_row[mapping["date"]].strip(), date_format).date().isoformat(),
                               "description": source_row[mapping["description"]], "amount": str(amount)}, data)
-            tx["possible_duplicate"] = seen.contains(tx)
+            if dual and source_row['Post Date'].strip() and source_row['Transaction Date'].strip():
+                tx['purchase_date'] = datetime.strptime(source_row['Transaction Date'].strip(), date_format).date().isoformat()
+                tx['post_date'] = datetime.strptime(source_row['Post Date'].strip(), date_format).date().isoformat()
             tx["row"] = i + 2
             rows.append(tx)
         except (ValueError, InvalidOperation):
             errors.append(i + 2)
     if errors:
         raise ValueError("Check dates, amounts and descriptions on CSV rows: " + ", ".join(map(str, errors[:20])))
+    allocate(rows, Index(data["transactions"]))
     return {"id": uid(), "account_id": values["account_id"], "digest": digest,
             "rows": rows, "mapping": mapping, "revision": data["revision"],
             "date_format": date_format, "amount_mode": mode,

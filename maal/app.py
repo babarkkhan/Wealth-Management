@@ -264,6 +264,9 @@ def create_app(config=None):
         data['portfolios'] = portfolios.views(data)
         data['quotes'] = quotes_status
         data.pop("_tax2026", None)
+        data["statement_alerts"] = reconciliation.alerts(data)
+        data.pop("statement_controls", None)
+        data.pop("benefits", None)
         data.pop("_simplefin", None)
         data.pop("_sms", None)
         metal_status = metals.status(data)
@@ -736,6 +739,8 @@ def create_app(config=None):
         return jsonify(url="/oauth2/sign_out" if mode == "production" else "/")
 
     from . import investment_files
+    from . import reconciliation
+    reconciliation.register(app, vault, mutate, body)
     from . import tax_plan
     tax_plan.register(app, vault, mutate, body)
     investment_files.register(app, vault, mutate, body)
