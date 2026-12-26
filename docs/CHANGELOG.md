@@ -1,5 +1,11 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-26 - Household budgets
+
+- Set monthly category limits in one edit. Apply changes for one month, through December or across a calendar year without duplicating older plans.
+- Compare the twelve months, check year-to-date and annual progress, and open the charges behind a category total on desktop or mobile.
+- See business costs and general reimbursements separately from household spending.
+
 ## 2026-12-26 - Shared expenses
 
 - Record outgoing shared expense repayments under Home. Incoming reimbursements still reduce spending. Existing entries keep their categories.

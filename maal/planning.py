@@ -106,8 +106,21 @@ def report(data, start, end, currency, scope):
         year,month=map(int,on[:7].split('-'))
         fx_on=min(end,f'{on[:7]}-{monthrange(year,month)[1]:02}')
         monthly_income=Decimal(0); monthly_spend=Decimal(0); monthly_fixed=Decimal(0); percentage_rows=[]
+        limits = data.get('household_limits', {}).get(on[:7], {}) if scope == 'household' else {}
+        for category, amount in limits.items():
+            try:
+                value = zakat.convert(data, Decimal(amount), 'USD', currency, fx_on)[0]
+            except ValueError:
+                issues.append(category)
+                plan_issues.append(category)
+                continue
+            has_budget = True
+            monthly_spend += value
+            budgets[category] = budgets.get(category, Decimal(0)) + value
         for r in rows:
             if r['kind'] not in ('budget','planned_income','allocation') or not applies(r,on): continue
+            if r['kind'] == 'budget' and r['category'] in limits:
+                continue
             active_ids.add(r['id'])
             if 'percent_of_surplus' in r:
                 percentage_rows.append(r);continue

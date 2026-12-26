@@ -27,6 +27,18 @@ def register(app, vault, mutate, body):
         values = body()
         return mutate(lambda d: statement_repair.restore(d, batch_id, values))
 
+    @app.get('/api/planning/year')
+    def budget_year():
+        from . import budget
+        return jsonify(budget.annual(vault.report_snapshot(), request.args.get('month', m.today()[:7]),
+                                     m.choice(request.args.get('scope', 'household'), ownership.SCOPES)))
+
+    @app.post('/api/planning/limits')
+    def household_limits():
+        from . import budget
+        values = body()
+        return mutate(lambda d: budget.set_limits(d, values))
+
     @app.get('/api/planning/monthly')
     def monthly_budget():
         return jsonify(monthly.report(ownership.visible(vault.report_snapshot()),request.args.get('month',m.today()[:7]),

@@ -1,1 +1,73 @@
-.budget-toolbar{display:flex;align-items:end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:1rem 0}.budget-toolbar label{margin:0}.budget-group{border:1px solid var(--line,#dfe6df);border-radius:12px;margin:1rem 0;overflow:hidden}.budget-group summary{display:flex;justify-content:space-between;align-items:center;gap:1rem;cursor:pointer;padding:1rem;background:#f2f7f2}.budget-group summary::before{content:'▸'}.budget-group[open] summary::before{content:'▾'}.budget-group summary strong{flex:1}.budget-group table{min-width:640px}.budget-over{color:#ad3749;font-weight:700}.budget-plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem}.budget-plan-grid>div{display:flex;flex-direction:column;gap:.5rem}.budget-plan-grid strong{font-size:1.35rem}.budget-plan-help{padding:0 1.5rem 1.5rem;color:var(--muted,#66736c)}@media(max-width:650px){.budget-group summary{flex-wrap:wrap}.budget-group summary span{width:100%}.budget-plan-grid{grid-template-columns:1fr}.budget-toolbar .section-actions{flex-wrap:wrap}}
+.budget-toolbar,.bm-head,.bm-mode,.bm-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.budget-toolbar{align-items:end;margin:12px 0 18px}
+.budget-toolbar .section-actions{align-items:end;margin:0}
+.budget-toolbar label{margin:0}
+.budget-toolbar [data-budget-step]{font-size:21px;min-width:42px;padding:0;height:42px}
+.bm .card{margin-bottom:16px;overflow:hidden}
+.bm .bm-head{padding:12px 20px;font-size:14px}
+.bm-head h2,.bm-table h3{margin:0}
+.bm-head .link-button{margin-left:12px}
+.bm-strip{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));padding:0 16px 12px;gap:5px}
+.bm .bm-tile,.bm-mode button,.bm .bm-line{border:0;font:inherit;background:none;color:var(--ink);cursor:pointer;min-height:44px;border-radius:8px}
+.bm .bm-tile{font-size:13px;padding:9px 6px 14px;position:relative;background:#f5f8f9}
+.bm-tile progress{position:absolute;bottom:7px;left:12%;width:76%}
+.bm .bm-tile[aria-pressed=true],.bm .bm-mode button[aria-pressed=true],.bm .secondary[aria-pressed=true]{background:var(--deep);color:white}
+.bm .bm-tile:hover,.bm .bm-line:hover,.bm-mode button:hover{box-shadow:inset 0 0 0 1px var(--green)}
+.bm-year summary,.bm-more summary{cursor:pointer;font-weight:600;padding:14px 20px;color:var(--green)}
+.bm-year{border-top:1px solid var(--line)}
+.bm .bm-line,.bm .bm-category{display:grid;grid-template-columns:1.65fr 1fr 1fr 1fr;align-items:center;text-align:right;gap:10px;width:100%;padding:8px 20px;font-size:14px;font-variant-numeric:tabular-nums;border-top:1px solid var(--line);border-radius:0;overflow-wrap:anywhere}
+.bm .bm-line>:first-child,.bm-category>:first-child{text-align:left}
+.bm .bm-labels,.bm-table h3{color:var(--muted);background:#f5f8f9;font-size:12px}
+.bm-table h3{padding:9px 20px;color:var(--deep);font-size:13px}
+.bm-title{justify-content:flex-start;font-weight:500;flex-wrap:nowrap}
+.bm-title .ui-icon{flex:none;color:var(--green);width:18px}
+.bm-category .link-button{min-height:35px;text-align:right;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.bm-category .link-button .ui-icon{width:13px;height:13px;vertical-align:middle}
+.bm-category .link-button[data-bm-detail]{color:var(--ink);font-weight:400}
+.bm-category progress{max-width:104px;margin:5px 0 0 auto}
+.bm .bm-over .bm-left,.bm .bm-over .bm-stats>div:last-child strong,.bm .bm-over.bm-tile:not([aria-pressed=true]){color:#aa3f33;font-weight:650}
+.bm progress::-webkit-progress-value{background:#179276}
+.bm .bm-over progress::-webkit-progress-value{background:#c35036}
+.bm .bm-over progress::-moz-progress-bar{background:#c35036}
+.amounts-hidden .bm progress{visibility:hidden}
+.bm-mode{justify-content:flex-start;margin-bottom:12px;gap:4px}
+.bm-mode button{font-size:14px;padding:0 15px;font-weight:600}
+.bm-mode button:disabled{opacity:.5;cursor:default}
+.bm-summary .bm-head span,.bm-note,.bm-stats>div>span{color:var(--muted);font-size:13px}
+.bm-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 20px 18px;gap:14px}
+.bm-stats strong{display:block;font-size:clamp(16px,1.7vw,24px);letter-spacing:-.4px;margin-top:6px;overflow-wrap:anywhere}
+.bm-summary progress{height:6px}
+.bm-more .link-button{margin:0 20px 18px}
+.bm-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bm-inputs label{display:flex;flex-direction:column;justify-content:end;margin:0}
+.bm-preview{font-weight:600}
+@media(max-width:760px){
+ .budget-toolbar .section-actions [data-budget-step]{font-size:0}
+ .budget-toolbar [data-bm-edit]{width:100%;min-height:44px}
+ .bm-strip{grid-template-columns:repeat(6,minmax(0,1fr));padding:0 10px 10px}
+ .bm .bm-head{padding:10px 12px;font-size:13px}
+ .bm .bm-line{font-size:12px;padding:8px;gap:4px;grid-template-columns:.55fr 1fr 1fr 1fr}
+ .bm .bm-category{grid-template-columns:repeat(3,minmax(0,1fr));padding:12px;gap:5px;text-align:left;font-size:13px}
+ .bm-category .bm-title{grid-column:1/-1;font-size:14px}
+ .bm .bm-category.bm-labels{display:none}
+ .bm-category [data-label]:before{content:attr(data-label);display:block;color:var(--muted);font-size:12px;font-weight:400;margin-bottom:5px}
+ .bm-category [data-label]{align-self:start}
+ .bm-category .link-button{font-size:inherit;text-align:left;padding:0 0 12px;min-height:40px;line-height:inherit}
+ .bm-category .link-button .ui-icon{display:none}
+ .bm-category progress{margin-left:0}
+ .bm-mode{display:grid;grid-template-columns:repeat(3,1fr)}
+ .bm-mode button{font-size:13px;padding:0 4px}
+ .bm-stats{padding:4px 12px 14px;gap:8px}
+ .bm-stats strong{font-size:15px}
+ .bm-stats>div>span{font-size:12px;display:block}
+}
+@media(max-width:480px){
+ .bm-stats{grid-template-columns:1fr}
+ .bm-stats>div{display:flex;justify-content:space-between;align-items:center;gap:6px}
+ .bm-stats strong{margin:0}
+ .bm-inputs{grid-template-columns:1fr}
+ .bm-inputs label{display:grid;grid-template-columns:1fr 40%;align-items:center;gap:8px}
+ .bm-inputs input{min-width:0}
+ .bm .bm-category{padding:10px;font-size:12px}
+ .bm .bm-line .private-value,.bm-category .private-value{white-space:normal}
+}

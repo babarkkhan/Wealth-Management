@@ -53,6 +53,17 @@ Stop the old process, back up any saved workspace, then run `git pull --ff-only 
 - **Review investments.** Import holdings and lots, compare sale scenarios and optionally request IEX quotes with Alpaca paper credentials. Maal has no trading or payment controls.
 - **Use your own services.** Optional AI review uses your own OpenAI project key. Read the data-sharing details before connecting. The default local installation needs no third-party credentials.
 
+## Set a household budget
+
+1. Open **Monthly budget**, choose **Household** and select the starting month. Use **Edit limits** to enter monthly USD amounts. The workspace starts without limits.
+2. Apply the edited categories to one month, the remaining months through December, or the whole calendar year. A household limit replaces the sum of older lines for that category and month. Enter zero for no allowance or clear the field to fall back to the underlying plans. Individual reporting views keep their own plans.
+3. Choose **Compare all 12 months** to spot expensive months. Select **Year to date** for the budget through the current month, including that month's full allowance. **Full year** compares all twelve limits with spending so far. Future months have no actuals.
+4. Select an actual amount to inspect posted charges and refunds. The **Over budget** filter shows categories with negative balances. Spending without a limit still counts. For occasional bills, compare the annual total or adjust the payment month.
+
+Household actuals exclude hidden accounts, pending entries, transfers, investments and unresolved activity. Merchant refunds offset their original category. **Reconcile to Maal** shows business expenses and general reimbursements separately so you can compare with net spending. Incomplete imports can understate spending.
+
+![Monthly budget and category limits in a temporary workspace with amounts hidden](docs/screenshots/budget.jpg)
+
 ## Check statements and track benefits
 
 Open **Statements & benefits** and select a visible bank account or card.
