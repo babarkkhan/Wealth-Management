@@ -4,7 +4,7 @@ def group(id, name, icon, children, type='spending'):
                 children=[dict(id=key, name=key, icon=symbol) for key,symbol in children])
 
 GROUPS = [
-    group('home', 'Home', '🏠', [('Housing','🏠'),('Household purchases','🏠'),('Utilities & communications','💡'),('Education','🎓'),('Family support','🤝'),('Gifts/Charity','🎁')]),
+    group('home', 'Home', '🏠', [('Housing','🏠'),('Household purchases','🏠'),('Utilities & communications','💡'),('Education','🎓'),('Family support','🤝'),('Shared expense repayments','🤝'),('Gifts/Charity','🎁')]),
     group('food', 'Food', '🍽️', [('Food & dining','🍽️'),('Groceries','🛒'),('Coffee & cafes','☕')]),
     group('travel', 'Transport & travel', '✈️', [('Transportation','🚗'),('Flights','✈️'),('Accommodation','🏨')]),
     group('health', 'Health & personal', '💚', [('Healthcare','🩺'),('Personal care','✂️'),('Fitness','🏃')]),

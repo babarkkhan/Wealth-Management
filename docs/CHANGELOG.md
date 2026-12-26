@@ -1,5 +1,9 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-26 - Shared expenses
+
+- Record outgoing shared expense repayments under Home. Incoming reimbursements still reduce spending. Existing entries keep their categories.
+
 ## 2026-12-26 - Statements and card benefits
 
 - Check posted transactions against supported statements and activity exports. Home flags differences as the ledger changes.
