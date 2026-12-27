@@ -8,9 +8,9 @@ function guideView(){
   <p>Hidden accounts keep syncing. They stay out of reports, transaction lists and CSV exports. To restore one, go to Accounts and select Show hidden accounts.</p>
   <button class="secondary" data-page="banks">Bank connections</button> <button class="link-button" data-page="accounts">Manage accounts</button>`)}
  ${topic('Import statements and check for gaps',`
-  <p>Drop PDF, Excel or CSV files together. Verify any unclear accounts or columns, then review duplicates before saving. Coverage shows the history available for each month.</p>
+  <p>Drop PDF, Excel or CSV files together. Verify any unclear accounts or columns, then review duplicates before saving. Check statement totals under Reports → Review tools.</p>
   <p>SimpleFIN checks for updates about every two hours. Banks may update less frequently. Automatic import handles linked accounts and holds exceptions for review.</p>
-  <button class="secondary" data-page="imports">Import history</button> <button class="link-button" data-page="coverage">Check coverage</button>`)}
+  <button class="secondary" data-page="imports">Import history</button>`)}
  ${topic('Categorize purchases, refunds and transfers',`
   <p>Tap a category or select several transactions and choose <strong>Assign category</strong>. Preview changes before applying them. Matching history can replace older manual choices for the same account, description and direction.</p>
   <p>Use the purchase category for refunds. Mark both sides of your own transfers and credit card payments as Transfers. Security trades belong in Investments.</p>
@@ -18,14 +18,14 @@ function guideView(){
   <button class="secondary" data-page="review">Review by merchant</button> <button class="link-button" data-page="matching">Transfers & duplicates</button>`)}
  ${topic('Understand balances and spending',`
   <p>Net worth uses the latest recorded balances through the end of the period. Net spending is posted expenses less refunds. Pending and unresolved transactions stay out of these spending totals.</p>
-  <p>For older activity, choose All history. Investment balances count toward net worth. Holdings, returns and tax lots are not calculated.</p>
+  <p>For older activity, choose All history. Investment balances count toward net worth.</p>
   <button class="secondary" data-page="reports">View reports</button>`)}
- <section class="card rule-list"><div class="card-head"><h2>Saved rules</h2><span class="pill">${rules.length}</span></div><div class="card-body">
+ ${!rules.length&&state.ai?.enabled?'':`<section class="card rule-list"><div class="card-head"><h2>Saved rules</h2><span class="pill">${rules.length}</span></div><div class="card-body">
  ${rules.length?`<label class="search-field">${icon('search')}<input type="search" id="rule-filter" aria-label="Search saved rules" placeholder="Search rules"></label>
  ${rules.map(r=>`<div class="row" data-rule-row><div><strong>${esc(r.pattern)}</strong><div class="subtle">${esc(accountName(r.account_id))} · ${esc(r.direction)} · ${esc(r.match)}</div>
  ${r.exclude_patterns?.length?`<small>Except ${r.exclude_patterns.map(esc).join(', ')}</small>`:''}
  <div>${esc(label(r.kind))} · ${categoryDisplay(r.category)}</div></div>
- <button class="link-button" data-rule-delete="${esc(r.id)}">Remove rule</button></div>`).join('')}<p hidden id="no-rules">No matching rules.</p>`:state.ai?.enabled?'<p>Rule creation is paused while AI is on.</p>':'<p>No rules in this view. Choose “Remember” when assigning a category to reuse it next time.</p>'}</div></section>`;
+ <button class="link-button" data-rule-delete="${esc(r.id)}">Remove rule</button></div>`).join('')}<p hidden id="no-rules">No matching rules.</p>`:'<p>No rules in this view. Choose “Remember” when assigning a category to reuse it next time.</p>'}</div></section>`}`;
 }
 document.addEventListener('input',e=>{
  if(e.target.id!=='rule-filter')return;

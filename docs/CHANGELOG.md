@@ -1,5 +1,13 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-27 - Simpler daily views
+
+- Edit a single payday estimate on Home or Reports and restore the recurring amount at any time. The ledger stays unchanged.
+- Home now collapses debt details by default, highlights negative recent activity in red and removes deadline notices. Fixed a caption that could show markup and a value while amounts were hidden.
+- Transactions starts with 100 rows. Choose 200, 300 or All and Maal remembers the selection in this browser.
+- Accounts groups balances once. Restore or permanently delete an unused archived setup account after confirmation. Linked records block deletion.
+- Find transfer and duplicate checks in Transactions. Statement checks, manual benefits and historical review are under Reports → Review tools. Removed the coverage map and repetitive rule explanations.
+
 ## 2026-12-26 - Emergency coverage on Home
 
 - Check how many months of essentials your current cash covers after reserves and credit card payments. Select the figure below net worth to review your household budget.

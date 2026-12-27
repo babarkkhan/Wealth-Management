@@ -84,15 +84,6 @@ function statementView(){
  ${benefits.map(p=>benefitTile(p,a)).join('')||'<p class="sc-body">Track activation deadlines, memberships and statement credits for this account.</p>'}</section></div>`;
 }
 extraViews.statements=statementView;
-const scOverview=overviewView;
-overviewView=function(){
- const notices=(state.statement_alerts||[]).map(n=>{
-  const a=state.accounts.find(a=>a.id===n.account_id);
-  if(!a||!reportAccount(a))return '';
-  return `<div class="attention-strip"><strong>${esc(a.name)}</strong> · ${[n.due?'Benefit deadline '+esc(n.due):'',n.issues?n.issues+' statement checks to review':''].filter(Boolean).join(' · ')} <button class="link-button" data-sc-open="${esc(a.id)}">View details</button></div>`;
- }).join('');
- return notices+scOverview();
-};
 function scForm(perk,id){
  const data=statementAccountData();
  const r=(perk?data.benefits.map(x=>x.record):data.checks).find(x=>x.id===id)||{};

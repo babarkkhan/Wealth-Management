@@ -89,7 +89,7 @@
  .budget-group summary span{font-size:12px;width:100%}
 }
 @media(max-width:480px){
- .section-tabs[aria-label="Account views"] .section-tab{flex-basis:45%}
+ .section-tabs[aria-label="Account views"] .section-tab{flex:1 1 0;white-space:normal;padding-inline:2px}
  .section-tabs[aria-label="Transaction views"] .section-tab:nth-child(n+4){flex-basis:36%}
  .section-tabs[aria-label="Transaction views"] .section-tab:last-child{flex-basis:57%}
  .section-tabs[aria-label="Transaction views"] .section-tab{padding-inline:3px}

@@ -76,13 +76,23 @@ Coverage divides current liquid balances less reserved cash by monthly essential
 
 ![Emergency fund with illustrative settings and amounts hidden](docs/screenshots/emergency.jpg)
 
+## Daily use
+
+Use **Transactions → Rows** to show 100, 200, 300 or all matching entries. The browser remembers the choice. Use **Transfers & duplicates** when a feed or import overlaps existing activity. **Reports → Review tools → History review** lets you revisit older decisions.
+
+In **Plans & history**, create a **Planned income** record with **Work income**, **Historical estimate**, USD and monthly recurrence starting on payday. With one eligible plan, select **Edit** beside the pay amount on Home or Reports. A saved adjustment only changes that payday. **Use plan amount** resets it. Including pay affects the income and cash flow estimates. Bank balances and posted transactions stay unchanged.
+
+**Accounts → Archived setup accounts** offers Restore and Delete. Confirm deletion only for an unused account. Linked records prevent deletion. A disconnected phone mapping for that account is removed with it.
+
+![Account groups and archive controls on a phone with amounts hidden](docs/screenshots/accounts.jpg)
+
 ## Check statements and track benefits
 
-Open **Statements & benefits** and select a visible bank account or card.
+Open **Reports → Review tools → Statements & benefits** and select a visible bank account or card.
 
 1. Import a supported checking statement PDF or a complete CSV or Excel export with both `Transaction Date` and `Post Date`. Map either column as the date. Maal retains both dates and compares posted activity over the file's date range. Filtered exports can cause a mismatch. If all lines already match, confirm the exclusions to save the check without adding transactions.
 2. For other statements, choose **Add statement** and enter the period and balances. Include debit and credit totals to catch errors that cancel each other out. Enter a card balance owed as a positive amount. Maal rechecks the period after ledger changes. Inspect differences before editing records. A recent bank feed balance may reflect a different cutoff.
-3. Choose **Add benefit** to record a deadline or points snapshot. For a recurring credit, enter the current period, limit and a distinctive phrase from a posted credit. Maal uses the higher of detected and manually confirmed usage. Home highlights approaching deadlines within 30 days. Update points, activations and renewal periods yourself. Maal does not sign in to rewards portals or redeem anything.
+3. Choose **Add benefit** to record a deadline or points snapshot. For a recurring credit, enter the current period, limit and a distinctive phrase from a posted credit. Maal uses the higher of detected and manually confirmed usage. Update points, activations and renewal periods yourself. Maal does not sign in to rewards portals or redeem anything.
 
 ![Statement checks and example card benefits with amounts hidden](docs/screenshots/statements.jpg)
 

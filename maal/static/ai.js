@@ -25,7 +25,7 @@ function aiPanel(){
  '<p>Connect your OpenAI project to categorize new purchases every two hours.</p>'}
  <div class="section-actions">${a.enabled&&a.configured?'<button class="primary" data-ai-run>Run now</button><button class="secondary" data-ai-queue>AI queue</button>':''}<button class="${a.enabled?'secondary':'primary'}" data-ai-connect>${a.enabled?'Replace API key':'Connect OpenAI'}</button>
  ${a.enabled?'<button class="link-button" data-ai-restore>Stop AI and restore rules</button>':''}</div>
- ${a.enabled?`<details><summary>Merchant preferences & rules</summary><p>Brokerage and IRA activity uses the Investments category only. Matched offsets are checked together. PayPal purchases use the underlying merchant when available.</p><p>Refunds need consistent prior decisions on the same card. Review uncertain items before applying them.</p><p>${a.archived} previous rules saved. Rule creation is paused.</p><button class="link-button" data-page="aiReview">Review refunds & history</button></details>`:''}</div></section>`;
+ </div></section>`;
 }
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-ai-queue],[data-ai-connect],[data-ai-run],[data-ai-refresh],[data-ai-restore],[data-ai-undo]');

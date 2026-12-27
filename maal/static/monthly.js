@@ -113,7 +113,7 @@ function budgetView(){
  ${d.review||d.pending?`<p class="warning">Outside actuals · ${d.review} unclassified · ${d.pending} pending</p>${budgetMode==='month'?budgetReviewLinks():''}`:''}
  ${home?'<p class="bm-note">Household expenses less category refunds. Business costs and general reimbursements are separate.</p>':''}
  ${budgetByCategory(d)}
- ${home&&status?`<section class="card"><div class="bm-head"><h2>Reconcile to Maal</h2><button class="link-button" data-page="coverage">History coverage</button></div><div class="bm-stats">${stat('Business costs',d.business)}${stat('Reimbursements',d.reimbursements)}${stat('Net spending',d.net)}</div></section>`:''}
+ ${home&&status?`<section class="card"><div class="bm-head"><h2>Reconcile to Maal</h2></div><div class="bm-stats">${stat('Business costs',d.business)}${stat('Reimbursements',d.reimbursements)}${stat('Net spending',d.net)}</div></section>`:''}
  ${budgetMode==='month'?`<details class="card bm-more"><summary>Income & allocations · ${esc(budgetRange())}</summary>
  <div class="bm-stats">${stat('Planned income',m.plan.income)}${stat('Posted income',m.income)}${stat('Fixed allocations',m.plan.fixed_allocations)}</div>
  <button class="link-button" data-page="planning">Manage recurring plans</button></details>`:''}</div>`;

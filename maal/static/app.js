@@ -174,7 +174,7 @@ function render(){
  updateReportControls();
  const scopeControl=$('#owner-scope');if(scopeControl){const householdOnly=page==='zakat'||page==='tax';scopeControl.value=householdOnly?'household':reportScope;scopeControl.disabled=householdOnly;}
  $('#add-transaction').classList.toggle('hidden',!['transactions','investments'].includes(page));
- $('#open-import').classList.toggle('hidden',page==='imports');
+ $('#open-import').classList.toggle('hidden',page==='imports'||page==='overview');
  $('#hidden-account-control').classList.toggle('hidden',page!=='accounts'||!state.accounts.some(a=>a.hidden));
  $('#show-hidden-accounts').checked=showHiddenAccounts;
  $('#report-filters').classList.toggle('hidden',!['overview','transactions','investments','accounts','planning'].includes(page));

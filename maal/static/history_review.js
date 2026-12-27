@@ -90,7 +90,7 @@ extraViews.historyReview=function(){
  <div class="hr-comparison">${matches.length?`<strong>Possible opposite entries · ${matches.length}</strong>
  <p class="help">Check the recipient and purpose. Linking changes both entries to Transfers.</p>
  ${matches.map(u=>`<label class="hr-pair"><input type="radio" name="action" value="${esc(u.id)}" required>Link this entry${routeHint(t,u,data.routes)}${historyCard(u)}</label>`).join('')}`:
- `<strong>No offsetting entry in this view</strong><p class="help">Maal checks approved accounts for the opposite amount within three days. ${reportScope==='household'?'Check missing statements in Coverage.':'Use Household to compare across owners.'}</p>`}</div></div>
+ `<strong>No offsetting entry in this view</strong><p class="help">Maal checks approved accounts for the opposite amount within three days. ${reportScope==='household'?'Check statements under Reports → Review tools.':'Use Household to compare across owners.'}</p>`}</div></div>
  <label class="hr-choice">${matches.length?'<input type="radio" name="action" value="" required>':' ' }Review only this entry
  <select name="treatment" aria-label="Accounting treatment">${historyOptions(t)}</select></label>
  <p class="help">Linked transfers are excluded from income and spending. Reopen saved decisions in Reviewed or unlink a pair in Transfers & duplicates.</p>

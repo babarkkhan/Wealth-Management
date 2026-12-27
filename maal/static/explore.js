@@ -66,7 +66,7 @@ function exploreAccountPanels(investments=false,only=null){
   }else{
    rows=group==='account'?entries.map(e=>({...e,entries:[],accountLink:true})):exploreGroupRows(entries,e=>group==='institution'?(e.account.institution||'Other'):group==='type'?label(e.account.bank_type||e.account.type):(whoLabels[accountOwner(e.account)]||'Unassigned'));
   }
-  return explorePanel(id+'-'+type,type==='asset'?(investments?'Investment allocation':'Asset allocation'):'Debt breakdown',rows,totals.currency,type==='asset'&&!investments&&totals.allocation_inventory?.length?`Gross assets before debts · Includes ${cash(totals.allocation_inventory.reduce((sum,i)=>sum+Number(i.value||0),0))} in standalone inventory${totals.metal_value!=null?" · Gold and silver included in net worth":""}${totals.allocation_inventory.some(i=>i.stale)?' · Older valuations':''}`:'',type==='asset'&&investments?exploreOptions(id,[['account','Account'],['institution','Institution'],['type','Account type'],['owner','Owner']]):'');
+  return explorePanel(id+'-'+type,type==='asset'?(investments?'Investment allocation':'Asset allocation'):'Debt breakdown',rows,totals.currency,'',type==='asset'&&investments?exploreOptions(id,[['account','Account'],['institution','Institution'],['type','Account type'],['owner','Owner']]):'');
  };
  return (only==='debt'?'':make('asset'))+(only!=='asset'&&accounts.some(a=>a.type==='liability')?make('liability'):'');
 }

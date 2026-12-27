@@ -63,6 +63,10 @@ def register(app, vault, mutate, body):
         return jsonify(monthly.report(ownership.visible(vault.report_snapshot()),request.args.get('month',m.today()[:7]),
                        m.choice(request.args.get('scope','household'),ownership.SCOPES)))
 
+    @app.post('/api/planning/<record_id>/pay')
+    def planning_pay(record_id):
+        v=body();return mutate(lambda d:planning.adjust_pay(d,record_id,v))
+
     @app.post('/api/planning/<record_id>/month')
     def monthly_adjustment(record_id):
         v=body();return mutate(lambda d:planning.adjust_month(d,record_id,v))
@@ -95,6 +99,37 @@ def register(app, vault, mutate, body):
             if v.get('confirmed_digest')!=check['digest']:
                 raise ValueError('Preview and confirm this exact history bundle first.')
             return history.apply(d,v['bundle'])
+        return mutate(change)
+
+    @app.post('/api/accounts/<account_id>/delete')
+    def delete_setup_account(account_id):
+        if body().get('confirm') is not True:
+            raise ValueError('Confirm removal of this archived setup account.')
+
+        def references(value):
+            if isinstance(value,dict):
+                return account_id in value or any(references(v) for v in value.values())
+            if isinstance(value,list):
+                return any(references(v) for v in value)
+            return value==account_id
+
+        def change(data):
+            account=next((a for a in data['accounts'] if a['id']==account_id),None)
+            if not account or account.get('archived') is not True:
+                raise ValueError('Only archived setup accounts can be deleted.')
+            # Disconnected phone mappings may survive archiving. Check all other
+            # references, including feed mappings, rule archives and undo records.
+            phone=data.get('_sms',{})
+            links=phone.get('mapping',{})
+            kept={k:v for k,v in links.items() if v!=account_id or phone.get('enabled')}
+            others=[a for a in data['accounts'] if a is not account]
+            check={**data,'accounts':others,'_sms':{**phone,'mapping':kept}}
+            if any(references(v) for k,v in check.items() if k!='audit'):
+                raise ValueError('This account still has linked records. Restore it to review them.')
+            if links!=kept:
+                phone['mapping']=kept
+            data['accounts']=others
+            m.audit(data,'setup_account_deleted',account_id)
         return mutate(change)
 
     @app.patch('/api/accounts/<account_id>/ownership')

@@ -50,6 +50,8 @@ def save(data, values, record_id=None):
         record['provenance'] = {k:m.text(provenance.get(k),500) for k in ('source','sheet','cell')}
         if any(r.get('provenance')==record['provenance'] and r['id']!=record['id'] for r in rows):
             raise ValueError('This historical source cell was already imported.')
+    if old and old.get('pay_months') and is_pay_plan(record):
+        record['pay_months']=old['pay_months']
     if old:
         old.clear(); old.update(record)
     else:
@@ -69,11 +71,37 @@ def applies(record,on):
     return record['date'][:7]==on[:7] or (record.get('recurring') and record['date'][:7]<=on[:7] and (not record.get('until') or on[:7]<=record['until'][:7]))
 
 
+def is_pay_plan(row):
+    return (row['kind']=='planned_income' and row.get('recurring') and
+            row.get('category')=='Work income' and row['currency']=='USD' and
+            row.get('basis')=='estimate' and row.get('date_precision')=='day')
+
+
+def adjust_pay(data, record_id, values):
+    from .coverage import month
+    key=month(values.get('month'))
+    row=next((r for r in data.get('planning_records',[]) if r['id']==record_id),None)
+    if not row or not is_pay_plan(row) or not applies(row,key):
+        raise ValueError('Choose an active monthly work pay estimate.')
+    last=monthrange(*map(int,key.split('-')))[1]
+    due=key+'-%02d'%min(last,int(row['date'][8:]))
+    if row.get('until') and due>row['until']:
+        raise ValueError('This payday falls after the plan ends.')
+    if values.get('reset') is True:
+        row.get('pay_months',{}).pop(key,None)
+    else:
+        amount=m.money(values.get('amount'))
+        if Decimal(amount)<0:
+            raise ValueError('Pay must be zero or positive.')
+        row.setdefault('pay_months',{})[key]=amount
+    m.audit(data,'pay_estimate_adjusted',record_id+':'+key)
+
+
 def plan_value(data, record, on, currency, fx_on):
     override=data.get('budget_overrides',{}).get(record['id']+':'+on[:7]) if record['kind']=='budget' else None
     if override is not None:
         return zakat.convert(data,Decimal(override['amount']),'USD',currency,fx_on)[0]
-    value=Decimal(record['amount'])
+    value=Decimal(record.get('pay_months',{}).get(on[:7],record['amount']))
     if record.get('fx_rate') and record['currency']!=currency:
         rate=Decimal(record['fx_rate'])
         return value*rate if record['currency']=='USD' else value/rate

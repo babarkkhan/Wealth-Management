@@ -118,7 +118,7 @@ document.addEventListener('click',e=>{
 });
 function worthPlot(points){
  const first=points[0],last=points.at(-1);
- if(!last)return `<div class="worth-empty">${icon('coverage')}<strong>Net worth history unavailable</strong><button class="link-button" data-page="coverage">Check coverage →</button></div>`;
+ if(!last)return `<div class="worth-empty">${icon('coverage')}<strong>Net worth history unavailable</strong><button class="link-button" data-page="imports">Import history →</button></div>`;
  const clipped=first.date>worthStart(totals.end,worthRange);
  const previousDay=new Date(Date.parse(totals.end)-86400000).toISOString().slice(0,10);
  const yesterday=points.findLast(p=>p.date<=previousDay);
@@ -128,7 +128,7 @@ function worthPlot(points){
  const changes=`<div class="worth-change" aria-live="polite"><div>${metric}</div>
   <div><span>${label}</span>${worthMovement(last,first)}</div></div>`;
  const caution=points.some(p=>p.stale)?'Includes valuations over 31 days old':'';
- const empty=`<div class="worth-empty">${icon('coverage')}<strong>More balance history needed</strong><button class="link-button" data-page="coverage">Check coverage →</button></div>`;
+ const empty=`<div class="worth-empty">${icon('coverage')}<strong>More balance history needed</strong><button class="link-button" data-page="imports">Import history →</button></div>`;
  const body=worthMode==='table'?worthTable(points):comparable?worthChart(points):empty;
  return `<div class="worth-trend">${changes}${body}${caution?`<small class="worth-coverage">${caution}</small>`:''}</div>
  <div class="worth-masked">Show amounts to explore balance history</div>`;
@@ -193,7 +193,7 @@ document.addEventListener('keydown',e=>{
 function recentActivity(){
  const rows=state.transactions.filter(t=>transactionInScope(t)&&inPeriod(t)&&!investmentTransaction(t)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
  return `<section class="card latest"><div class="card-head"><h2>Recent transactions</h2><button class="link-button" data-recent-all>View all ${icon('arrow')}</button></div>
- ${rows.map(t=>`<button class="latest-row" data-action="edit" data-id="${esc(t.id)}"><span class="latest-icon">${categoryIcon(categoryInfo(t.category))}</span><span><strong>${esc(t.description)}</strong><small>${esc(accountName(t.account_id))} · ${wealthDate(t.date)}${t.status==='pending'?' · Pending':''}</small></span><strong>${uiSignedCash(t)}</strong></button>`).join('')||'<p class="card-body">No everyday transactions in this period.</p>'}</section>`;
+ ${rows.map(t=>`<button class="latest-row" data-action="edit" data-id="${esc(t.id)}"><span class="latest-icon">${categoryIcon(categoryInfo(t.category))}</span><span><strong>${esc(t.description)}</strong><small>${esc(accountName(t.account_id))} · ${wealthDate(t.date)}${t.status==='pending'?' · Pending':''}</small></span><strong class="${Number(t.amount)<0?'recent-outflow':''}">${uiSignedCash(t)}</strong></button>`).join('')||'<p class="card-body">No everyday transactions in this period.</p>'}</section>`;
 }
 function homeEmergencyFund(){
  if(reportScope!=='household')return '';
@@ -207,6 +207,16 @@ function homeEmergencyFund(){
  </button>`;
 }
 
+function homeDebt(){
+ const panel=exploreAccountPanels(false,'debt');
+ if(!panel)return '';
+ let open=false;
+ try{open=localStorage.getItem('maal.showDebt')==='true';}catch{}
+ return `<details class="card home-debt" ${open?'open':''}><summary>Debt breakdown</summary>${panel}</details>`;
+}
+document.addEventListener('toggle',e=>{
+ if(e.target.matches?.('.home-debt'))try{localStorage.setItem('maal.showDebt',String(e.target.open));}catch{}
+},true);
 function wealthOverview(alerts){
  const t=totals,hasMetals=t.metal_value!=null;
  worthPage=0;worthFullOnly=false;
@@ -224,10 +234,10 @@ function wealthOverview(alerts){
  ${hasMetals?`<div><span>Account net worth</span><strong>${cash(known?t.net_worth:null)}</strong></div>
  <div><span>Gold &amp; silver</span><strong>${cash(t.metal_value)}</strong></div>`:''}
  <small>As of ${wealthDate(t.end,true)}${t.metal_manual?' · '+t.metal_manual+' manual metal valuation'+(t.metal_manual===1?'':'s'):''}${t.metal_partial?' · Missing metal prices':''}</small>
- ${liabilities.map(a=>`<button class="link-button debt-note" data-ui-account="${esc(a.id)}">${esc(a.name)} · ${a.balance&&a.converted!=null?`${cash(a.converted)} owed · ${wealthDate(a.balance.date)}`:'Balance unavailable'} ${icon('arrow')}</button>`).join('')}</div>
+ </div>
  </section>${exploreAccountPanels(false,'asset')}
  <section class="wealth-flow" aria-label="Period totals">${payControls(view)}${stats.map(([key,name,amount])=>`<button class="card flow-card" data-page="reports"><span class="flow-icon ${key}">${icon(key)}</span><span><span>${name}${t.spending_partial?' · partial':''}</span><strong>${cash(amount)}</strong></span>${icon('arrow')}</button>`).join('')}</section>
- ${alerts}${recentActivity()}${exploreSpending()}${exploreAccountPanels(false,'debt')}</div>`;
+ ${alerts}${recentActivity()}${exploreSpending()}${homeDebt()}</div>`;
 }
 
 
@@ -235,7 +245,7 @@ function wealthOverview(alerts){
 const jumpPages=[
  ['overview','Overview','net worth home'],['transactions','Transactions','activity spending'],
  ['accounts','Accounts','balances assets debts'],['investments','Investments','portfolio brokerage retirement'],
- ['budget','Monthly budget','planned actual'],['coverage','Coverage','reconcile history statements'],
+ ['budget','Monthly budget','planned actual'],['statements','Statements & benefits','reconcile cards'],
  ['zakat','Zakat','gold silver household'],['reports','Reports','cash flow income'],
  ['planning','Plans & history','allocations'],['matching','Transfers & duplicates','pair matching'],
  ['aiReview','AI review','refunds merchant memory historical categories'],
