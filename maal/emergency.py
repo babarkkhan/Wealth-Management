@@ -53,6 +53,13 @@ def _limits(data, month, today):
     limits={r['category']: r['budget'] for r in plan['comparisons'] if r['category'] not in unknown}
     simple=data.get('flex_plans',{}).get(month[:4],{}).get('months',{}).get(month)
     if simple:
+        if 'lines' in simple:
+            from .plan_lines import CATEGORIES
+            lines=simple['lines']
+            for category,k in CATEGORIES.items():
+                limits[category]=m.fmt(Decimal(lines[k]))
+            limits['Transportation']=m.fmt(Decimal(lines['car']+lines['fuel']))
+            limits['Utilities & communications']=m.fmt(Decimal(lines['utilities']+lines['communications']))
         limits['Education']=simple['education']
         limits['Family support']=m.fmt(Decimal(simple['support'])+Decimal(simple['allowance']))
     return limits
@@ -64,7 +71,10 @@ def report(data, today=None, preview=None):
         essentials={}, target=6, reserved='0.00', month=None))
     current = today[:7]
     # A newly prepared household plan may start next month.
-    next_plan = min((k for k in data.get('household_limits', {}) if k >= current), default=current)
+    candidates=set(data.get('household_limits', {}))
+    for plan in data.get('flex_plans',{}).values():
+        candidates.update(plan['months'])
+    next_plan = min((k for k in candidates if k >= current), default=current)
     month = config['month'] or next_plan
     limits = _limits(data, month, today)
     chosen = {k: limits.get(k) if v is None else v for k, v in config['essentials'].items()}

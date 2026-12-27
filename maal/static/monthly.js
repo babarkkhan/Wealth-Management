@@ -19,7 +19,8 @@ async function loadBudget(){
 const budgetNames=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const budgetIndex=()=>Number(budgetMonth.slice(5))-1;
 const budgetSelected=()=>budgetCache.data.months[budgetIndex()];
-const budgetMoney=n=>n==null?'—':cash(n,'USD');
+const wholeUSD=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+const budgetMoney=n=>n==null?'—':privateText(wholeUSD.format(Number(n)));
 function budgetRange(){
  const y=budgetCache.data;
  if(budgetMode==='full')return y.year+' annual plan';

@@ -69,18 +69,33 @@ Stop Maal and [back up the workspace](docs/SETUP.md#backups). From your existing
 
 ### One everyday spending limit
 
-1. In **Monthly budget → Household**, pick a month in the year you want to plan. Choose **Use simple budget**. Start with monthly take-home income, an everyday spending limit and the retirement amount you will save from take-home pay. Leave out contributions already deducted from your paycheck.
-2. Set commitments and monthly contributions for education, travel and other annual bills. Check the monthly remainder before saving. The first save covers all twelve months and replaces earlier household targets for that year. Existing records and reporting categories stay intact.
-3. Use **Edit plan** to change just one month, the selected month through December or the full year. Only edited amounts change. For example, increasing travel by $100 a month from July adds $600 to the year's travel target. A single eligible recurring pay plan covering the year links automatically. You can still adjust one payday from Overview.
+1. In **Monthly budget → Household**, pick a month and choose **Use simple budget** or **Edit plan**. Start with **Total Income** available to the household. Keep amounts already deducted from pay out of your savings target. The first save covers all twelve months and replaces earlier household targets for that year. Existing records and reporting categories stay intact.
+2. Enter whole dollars in either **Monthly** or **Annual**. Hide a column if you prefer. Changing a group distributes its total in proportion to its current lines. Expand a group to edit individual amounts. **Education** starts with five equal shares. Adding or removing a child adjusts the split across the year and preserves each monthly total.
+3. Apply edits to one month, through December or to the full year. Annual always means the full calendar year. Maal keeps months outside your selection fixed, then divides the rest over the selected months. Earlier months in that range get any remaining whole dollars. A single eligible recurring pay plan covering the year links automatically. You can still adjust one payday from Overview.
 4. Open **Balances & dates** to enter January opening balances, the monthly funding day and the next bill per fund. Maal checks how much you could have by the due date. Positive planned fund balances can be excluded from emergency cash if you hold that money in liquid accounts. Avoid also counting it in your manual reserve. No funds are transferred.
 
-**Everyday money left** deducts posted spending and pending charges. Personal shopping and care share the everyday limit. Flights and accommodation draw from Travel. Insurance, giving, taxes and fees use Other annual bills. Merchant refunds reduce the matching cost. Outgoing shared purchases count toward spending. Business costs and general reimbursements stay separate. Use Reports for the original categories.
+**Everyday money left** deducts posted spending and pending charges. It combines food, local transportation, memberships and everyday personal and household costs. Merchant refunds reduce the matching cost. Outgoing shared purchases count toward spending. Business costs and general reimbursements stay separate.
+
+Select a posted amount to see the transactions behind it. The budget groups use the detailed categories in Reports.
+
+| Group | How it works |
+| --- | --- |
+| Total Income | Salary and other income. Posted income excludes estimates. |
+| Savings | IRA, emergency and other savings targets plus Vacation and Charity. Posted activity shows flights, hotels and giving. Savings transfers stay excluded. |
+| Bills | Utilities, communications, memberships and insurance. |
+| Accommodations | Housing costs. Hotel stays use Vacation. |
+| Food and Groceries | Groceries, dining and coffee. |
+| Transportation | Car and fuel targets. Actuals include transit and taxis. |
+| Education | Per-child targets and a household total for posted costs. |
+| Other | Family support, personal spending, household purchases and remaining costs. |
+
+Shared categories such as utilities and communications stay at group level for actuals. The annual fund cards track education, vacation and other annual bills (insurance, giving, taxes and fees) across months. They reuse amounts in the plan without charging them twice.
 
 You can designate an allowance account for the year. Its personal purchases count against that allowance once. Own-account transfers and card payments remain outside spending.
 
 ![Simple household budget in a temporary workspace with amounts hidden](docs/screenshots/simple-budget.jpg)
 
-[See the phone layout](docs/screenshots/simple-phone.jpg)
+[Phone layout](docs/screenshots/simple-phone.jpg) · [Desktop editor](docs/screenshots/plan-editor.jpg) · [Phone editor](docs/screenshots/plan-editor-phone.jpg)
 
 ### Detailed category limits
 

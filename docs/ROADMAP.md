@@ -3,7 +3,7 @@
 ## Available today
 
 - [Read-only bank sync](SIMPLEFIN.md), manual statement imports, repeat detection and [automatic card payment recognition](SIMPLEFIN.md#automatic-card-payments).
-- [Household budgets](../README.md#set-a-household-budget) with one everyday limit or detailed category limits, annual funds, pay estimates and [emergency coverage](../README.md#emergency-fund).
+- [Household budgets](../README.md#set-a-household-budget) with linked monthly and annual targets, expandable groups, annual funds, pay estimates and [emergency coverage](../README.md#emergency-fund).
 - Net worth history, [investment lot imports](INVESTMENTS.md) and [tax planning](TAX_PLANNING.md).
 
 ## Ideas for contributors

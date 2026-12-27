@@ -1,9 +1,5 @@
 'use strict';
-const simpleFields={
- income:'Take-home income',everyday:'Everyday spending',travel:'Travel',retirement:'Retirement',
- education:'Education',annual:'Other annual bills',support:'Family support',allowance:'Personal allowance',
- home:'Home & utilities',extra:'Additional costs'
-};
+const simpleFields={education:'Education',travel:'Vacation',annual:'Other annual bills'};
 const simpleFunds=['education','travel','annual'];
 const simpleIcons={
  education:'M2 9l10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7',
@@ -21,12 +17,38 @@ function simpleStart(){
 function simplePlanSummary(p){
  const v=p.plan;
  return `<section class="card"><div class="card-head"><h2>Household plan</h2><button class="secondary" data-simple-month="${p.simple_months.at(-1)}">Open budget</button></div>
- <div class="card-body"><div class="stats">${[['Income',v.income],['Spending',v.spending],['Allocations',v.fixed_allocations],['Unassigned',v.surplus]].map(([name,n])=>`<div class="stat"><span>${name}</span><strong>${budgetMoney(n)}</strong></div>`).join('')}</div>
+ <div class="card-body"><div class="stats">${[['Total Income',v.income],['Spending',v.spending],['Allocations',v.fixed_allocations],['Unassigned',v.surplus]].map(([name,n])=>`<div class="stat"><span>${name}</span><strong>${budgetMoney(n)}</strong></div>`).join('')}</div>
  <p class="help">The simple budget replaces older household limits and allocations in its plan year. Older records remain below.</p>
  ${wsButton('plan','','Add plan / history',true)}</div></section>`;
 }
-function simpleLine(label,value,key){
- return `<button class="sf-line" data-simple-edit="${key}"><span>${label}</span><b>${budgetMoney(value)}</b>${icon('arrow')}</button>`;
+function planReview(data,key){
+ const {layout,simple}=data,month=simple.months[key],future=key>simple.as_of.slice(0,7);
+ return '<div class="sf-review-head"><span>Monthly plan</span><span>Planned</span><span>Posted</span></div>'+layout.groups.map(([id,label,items])=>{
+  const amount=planSum(layout.lines[key],items.map(([k])=>k));
+  return `<div class="sf-review-row"><button data-simple-edit="${id}">${label}</button><button data-simple-edit="${id}" aria-label="Edit ${label}">${budgetMoney(amount)}</button><button data-group="${id}" aria-label="View ${label} activity">${budgetMoney(future?null:month.groups[id]||0)}</button></div>`;
+ }).join('');
+}
+function planActivity(id){
+ const {layout,simple}=budgetCache.data;
+ const [,label,items]=layout.groups.find(([k])=>k===id);
+ const group=simple.months[budgetMonth],ids=new Set(group.activity[id]||[]);
+ const notes={
+  income:'Posted salary and other income. Estimated pay stays in the plan.',
+  savings:'Vacation includes flights and hotels. Giving uses Gifts/Charity. Transfers and investment activity stay out of spending.',
+  bills:'Utilities and communications share a ledger category. Memberships and insurance also count here.',
+  housing:'Housing includes household help. Hotels use Vacation.',
+  food:'Groceries, dining and coffee.',
+  transport:'All transportation, including transit, taxis and fuel. The ledger does not separate car and fuel.',
+  education:'School charges count once for the family. Individual child amounts are planning targets.',
+  other:'Personal costs and family support, including purchases from the allowance account. Transfers and business expenses are excluded.'
+ };
+ const activity=state.transactions.filter(t=>ids.has(t.id)&&t.status==='posted').sort((a,b)=>b.date.localeCompare(a.date));
+ modal(label,`<p>${notes[id]}</p><button class="link-button" data-simple-edit="${id}">Edit plan</button>
+ <div class="sf-detail">${activity.map(t=>`<div class="row"><div><strong>${esc(t.description)}</strong><small>${esc(t.date)} · ${esc(t.category)}</small></div><strong>${planTransactionMoney(t)}</strong></div>`).join('')||'<p>No posted activity.</p>'}</div>`);
+}
+function planTransactionMoney(t){
+ const code=state.accounts.find(a=>a.id===t.account_id)?.currency||'USD';
+ return privateText(new Intl.NumberFormat('en-US',{style:'currency',currency:code,maximumFractionDigits:0}).format(Number(t.amount)));
 }
 function simpleBalance(value){
  return `<div class="sf-total ${Number(value)<0?'deficit':''}"><span>${Number(value)<0?'Monthly shortfall':'Unassigned this month'}</span><b>${budgetMoney(Math.abs(Number(value)))}</b></div>`;
@@ -35,7 +57,6 @@ function simpleBudget(y,month){
  if(showEmergency)requestAnimationFrame(()=>document.querySelector('.sf-emergency')?.scrollIntoView({block:'start'}));
  const s=y.simple,c=s.config,r=s.months[month.month],a=c.months[month.month],p=r.plan;
  const future=month.month>s.as_of.slice(0,7),posted=Number(r.spent.everyday||0),pending=Number(r.pending.everyday||0);
- const fixed=['support','allowance','home'].reduce((v,k)=>v+Number(a[k]),0);
  const next=Object.entries(c.bills).filter(([k,b])=>b.date>=s.as_of).sort((a,b)=>a[1].date.localeCompare(b[1].date))[0];
  const tabs=Object.keys(s.months).map((key,i)=>{
   const m=s.months[key];
@@ -64,22 +85,13 @@ function simpleBudget(y,month){
  <div class="sf-stats">${(future?[['Weekly pace',Number(a.everyday)*12/52],['Year limit',s.annual.everyday]]:[['Spent',posted],['Pending',pending],['Limit',a.everyday]]).map(([name,v])=>`<div><span>${name}</span><b>${budgetMoney(v)}</b></div>`).join('')}</div>
  <button class="link-button" data-simple-activity="everyday">${future?'What counts as everyday?':'View spending'} ${icon('arrow')}</button>
  </section>
- <section class="card sf-plan"><h2>Monthly plan</h2>
- ${simpleLine('Take-home income',p.income,'income')}
- ${simpleLine('Everyday',a.everyday,'everyday')}
- ${simpleLine('Commitments',fixed,'support')}
- ${simpleLine('Annual funds',simpleFunds.reduce((v,k)=>v+Number(a[k]),0),'education')}
- ${simpleLine('Retirement',a.retirement,'retirement')}
- ${Number(a.extra)?simpleLine('Additional costs',a.extra,'extra'):''}
- ${simpleBalance(p.left)}</section></div>
+ <section class="card sf-plan">${planReview(y,month.month)}${simpleBalance(p.left)}</section></div>
  ${r.unknown||r.partial||s.account_missing?`<div class="warning">${r.partial?'Missing conversions. ':''}${s.account_missing?'Check the allowance account. ':''}${r.unknown?`<button class="link-button" data-budget-review="transactions" data-mode="review">Review unclassified activity (${r.unknown})</button>`:''}</div>`:''}
  <div class="bm-head"><h2>Annual funds</h2><button class="link-button" data-simple-edit="funds">Balances & dates</button></div>
  ${next?`<div class="sf-next">Next · ${simpleFields[next[0]]} · ${wealthDate(next[1].date,true)} · ${Number(s.gaps[next[0]])>0?budgetMoney(s.gaps[next[0]])+' needed':'Covered on schedule'}</div>`:''}
  <div class="sf-funds">${simpleFunds.map(fund).join('')}</div>
- <details class="card bm-more"><summary>Commitments</summary>
- ${['support','allowance','home'].map(k=>`<button class="sf-line" data-simple-activity="${k}"><span>${simpleFields[k]}</span><b>${future?budgetMoney(a[k]):budgetMoney(r.spent[k]||0)+' of '+budgetMoney(a[k])}</b>${icon('arrow')}</button>`).join('')}</details>
  <details class="card bm-more"><summary>${y.year} at a glance</summary>
- <div class="bm-stats">${[['Income',s.totals.income],['Spending',s.totals.spending],['Retirement',s.totals.retirement],['Unassigned',s.totals.left]].map(([name,v])=>`<div><span>${name}</span><strong>${budgetMoney(v)}</strong></div>`).join('')}</div>
+ <div class="bm-stats">${[['Total Income',s.totals.income],['Spending',s.totals.spending],['IRA & cash savings',s.totals.retirement],['Unassigned',s.totals.left]].map(([name,v])=>`<div><span>${name}</span><strong>${budgetMoney(v)}</strong></div>`).join('')}</div>
  <div class="bm-line bm-labels"><span>Everyday</span><span>Limit</span><span>Used</span><span>Left</span></div>${tabs}</details>
  <details class="card bm-more sf-emergency" ${showEmergency?'open':''}><summary>Emergency fund</summary>${fundCard(y.emergency)}</details></div>`;
 }
@@ -88,7 +100,7 @@ function simpleActivity(key){
  const ids=new Set(Object.entries(s.months).filter(([k])=>annual?k<=budgetMonth:k===budgetMonth).flatMap(([,r])=>r.entries[key]||[]));
  const txs=state.transactions.filter(t=>ids.has(t.id)).sort((a,b)=>b.date.localeCompare(a.date));
  const notes={
-  everyday:'Food, household purchases, personal shopping and care, local transport, healthcare, fitness, leisure and shared purchases. Merchant refunds reduce spending. General reimbursements stay separate.',
+  everyday:'Food, household purchases, personal shopping and care, local transport, memberships, healthcare, fitness, leisure and shared purchases. Merchant refunds reduce spending. General reimbursements stay separate.',
   travel:'Flights and accommodation share one fund. Local transport stays in everyday spending.',
   education:'Education payments use the school fund.',
   annual:'Insurance, giving, taxes and bank fees share one fund.',
@@ -96,33 +108,161 @@ function simpleActivity(key){
   allowance:'Transfers between your accounts are excluded. Purchases from the designated allowance account count here once.',
   home:'Housing, household help and utilities.'
  };
- modal(simpleFields[key],`<p>${notes[key]}</p><p class="help">${annual?'Year to date through ':''}${fundMonthLabel(budgetMonth)}</p>
+ modal(simpleFields[key]||'Everyday spending',`<p>${notes[key]}</p><p class="help">${annual?'Year to date through ':''}${fundMonthLabel(budgetMonth)}</p>
  ${annual?`<div class="sf-total">Posted spending <b>${budgetMoney(mc.funds[key].spent)}</b></div>
  <p class="help">Planned balance includes the opening amount and contributions on each funding day, less posted costs.</p>
- <button class="link-button" data-simple-edit="${key}">Edit contribution</button>`:''}
- <div class="sf-detail">${txs.map(t=>`<div class="row"><div><strong>${esc(t.description)}</strong><small>${esc(t.date)} · ${esc(t.category)}${t.status==='pending'?' · Pending':''}</small></div><strong>${cash(t.amount,state.accounts.find(a=>a.id===t.account_id)?.currency)}</strong></div>`).join('')||'<p class="subtle">No activity yet.</p>'}</div>`);
+ <button class="link-button" data-simple-edit="${key==='annual'?'bills':key}">Edit contribution</button>`:''}
+ <div class="sf-detail">${txs.map(t=>`<div class="row"><div><strong>${esc(t.description)}</strong><small>${esc(t.date)} · ${esc(t.category)}${t.status==='pending'?' · Pending':''}</small></div><strong>${planTransactionMoney(t)}</strong></div>`).join('')||'<p class="subtle">No activity yet.</p>'}</div>`);
+}
+// Whole dollars, deterministic largest remainders. The annual total is authoritative.
+function planSplit(total,weights){
+ const sum=weights.reduce((a,b)=>a+b,0);
+ const raw=weights.map(w=>sum?total*w/sum:total/weights.length);
+ const parts=raw.map(Math.floor);
+ const order=parts.map((n,i)=>i).sort((a,b)=>(raw[b]-parts[b])-(raw[a]-parts[a]));
+ for(let n=total-parts.reduce((a,b)=>a+b,0);n>0;n--)parts[order[n-1]]++;
+ return parts;
+}
+function planSum(row,keys){return keys.reduce((v,key)=>v+row[key],0);}
+function planDraft(layout,month,span,edits){
+ const groups=structuredClone(layout.groups),rows=structuredClone(layout.lines);
+ const keys=Array.from({length:12},(_,i)=>month.slice(0,5)+String(i+1).padStart(2,'0'));
+ const active=keys.filter(key=>span==='year'||key===month||span==='forward'&&key>month);
+ const education=groups.find(([id])=>id==='education')[2];
+ const fields=id=>groups.find(([k])=>k===id)?.[2].map(([k])=>k)||[id];
+ for(const key of keys)rows[key]??=Object.fromEntries(groups.flatMap(([, ,items])=>items.map(([k])=>[k,0])));
+ for(const edit of edits){
+  if(edit.children){
+   const before=fields('education');
+   education.splice(0,education.length,...Array.from({length:edit.children},(_,i)=>['child'+(i+1),'Child '+(i+1)]));
+   for(const row of Object.values(rows)){
+    const total=planSum(row,before);
+    const values=before.map(k=>row[k]);
+    const even=Math.max(...values)-Math.min(...values)<=1;
+    const parts=planSplit(total,fields('education').map(k=>even?1:(row[k]??total/before.length)));
+    before.forEach(k=>delete row[k]);
+    education.forEach(([k],i)=>row[k]=parts[i]);
+   }
+   continue;
+  }
+  const parts=fields(edit.id);
+  const fixed=keys.reduce((v,k)=>v+(active.includes(k)?0:planSum(rows[k],parts)),0);
+  if(edit.annual&&edit.value<fixed)throw Error('At least $'+fixed.toLocaleString('en-US')+' is already planned outside these months. Choose the whole year to change it.');
+  const targets=edit.annual?planSplit(edit.value-fixed,active.map(()=>1)):active.map(()=>edit.value);
+  active.forEach((key,i)=>{
+   const row=rows[key],weights=parts.map(k=>row[k]);
+   if(edit.id==='income'&&!weights.some(Boolean))weights[0]=1;
+   if(edit.id==='education'&&Math.max(...weights)-Math.min(...weights)<=1)weights.fill(1);
+   const split=planSplit(targets[i],weights);
+   parts.forEach((k,j)=>row[k]=split[j]);
+  });
+ }
+ const annual={};
+ for(const row of Object.values(rows))for(const [k,v] of Object.entries(row))annual[k]=(annual[k]||0)+v;
+ const left=row=>groups.reduce((total,[id])=>total+(id==='income'?1:-1)*planSum(row,fields(id)),0);
+ return {rows,groups,fields,annual,left,children:education.length};
+}
+function planEditorGrid(f,layout,month,focus){
+ const grid=f.querySelector('#sf-grid'),notice=f.querySelector('#sf-notice');
+ const edits=[],expanded=new Set();
+ const span=()=>f.elements.namedItem('span')?.value||'year';
+ let invalid=null,draft=planDraft(layout,month,span(),edits),typing=null;
+ const primary=layout.groups.find(([k,,items])=>k===focus||items.some(([id])=>id===focus));
+ if(primary&&primary[2].length>1)expanded.add(primary[0]);
+ const draw=()=>{
+  const line=(id,name,parent,canOpen=false)=>{
+   const label=canOpen?'<button type="button" data-expand="'+id+'" aria-expanded="'+expanded.has(id)+'">'+icon('arrow')+name+'</button>':'<span>'+name+'</span>';
+   const input=annual=>'<label><input type="text" inputmode="numeric" autocomplete="off" class="private-input" aria-label="'+name+(annual?' annual':' monthly')+'" data-id="'+id+'" data-period="'+(annual?'annual':'month')+'" name="'+id+(annual?'_year':'')+'"></label>';
+   return '<div class="sf-gridrow '+(parent?'sf-parent':'sf-child')+'">'+label+input(false)+input(true)+'</div>';
+  };
+  grid.innerHTML=draft.groups.map(([id,label,items])=>{
+   const children=expanded.has(id)?items.map(([k,n])=>line(k,n,false)).join(''):'';
+   const tools=id==='education'&&expanded.has(id)?'<div class="sf-child-tools"><button type="button" data-count="1" '+(items.length>=30?'disabled':'')+'>+ Add child</button><button type="button" data-count="-1" '+(items.length<=1?'disabled':'')+'>− Remove last</button><small>All months · preserves the total</small></div>':'';
+   return '<section>'+line(id,label,true,items.length>1||id==='education')+children+tools+'</section>';
+  }).join('');
+ };
+ function refreshGrid(except){
+  for(const input of grid.querySelectorAll('input')){
+   if(input===except)continue;
+   const row=input.dataset.period==='annual'?draft.annual:draft.rows[month];
+   input.value=planSum(row,draft.fields(input.dataset.id)).toLocaleString('en-US');
+  }
+  const pair=[draft.left(draft.rows[month]),draft.left(draft.annual)];
+  const output=f.querySelector('#sf-preview');
+  output.innerHTML='<span>'+(pair.some(v=>v<0)?'Balance':'Unassigned')+'</span>'+pair.map(v=>'<b class="'+(v<0?'deficit':'')+'">'+budgetMoney(v)+'</b>').join('');
+ }
+ function calculate(except){
+  try{
+   draft=planDraft(layout,month,span(),edits);
+   notice.textContent='';invalid=null;
+   refreshGrid(except);
+  }catch(error){notice.textContent=error.message;invalid=except||invalid;}
+ }
+ function saveEdit(input){
+  if(invalid&&invalid!==input){
+   if(invalid.dataset.id!==input.dataset.id){invalid.focus();return;}
+   if(typing===invalid)edits.pop();
+   typing=null;invalid=null;
+  }
+  const raw=input.value.replace(/[$,\s]/g,'');
+  if(!/^\d{0,10}$/.test(raw)||Number(raw)>1e9){
+   invalid=input;notice.textContent='Enter a whole dollar amount from 0 to 1 billion.';return;
+  }
+  if(typing!==input){typing=input;edits.push({});}
+  edits[edits.length-1]={id:input.dataset.id,value:Number(raw),annual:input.dataset.period==='annual'};
+  calculate(input);
+ }
+ grid.addEventListener('focusin',e=>{if(e.target.matches('input'))e.target.select();});
+ grid.addEventListener('input',e=>saveEdit(e.target));
+ grid.addEventListener('focusout',e=>{
+  if(!invalid)typing=null;
+  if(!notice.textContent)refreshGrid();
+ });
+ grid.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(invalid){invalid.focus();return;}
+  if(b.dataset.expand){
+   const id=b.dataset.expand;
+   if(expanded.has(id))expanded.delete(id);else expanded.add(id);
+   const top=b.getBoundingClientRect().top;
+   if(notice.textContent)return;
+   draw();refreshGrid();
+   const target=grid.querySelector('[data-expand="'+id+'"]');
+   $('#modal').scrollTop+=target.getBoundingClientRect().top-top;
+   target.focus({preventScroll:true});
+  }else if(b.dataset.count&&!notice.textContent){
+   edits.push({children:draft.children+Number(b.dataset.count)});
+   draft=planDraft(layout,month,span(),edits);draw();refreshGrid();
+  }
+ });
+ f.elements.namedItem('span')?.addEventListener('change',()=>{if(!invalid||!notice.textContent.startsWith('Enter'))calculate(invalid);});
+ draw();refreshGrid();
+ if(primary)f.elements.namedItem(focus)?.focus();
+ return ()=>{
+  if(notice.textContent)throw Error(notice.textContent);
+  return {lines:draft.rows,children:draft.children};
+ };
 }
 function simpleEditor(focus){
  const data=budgetCache.data,s=data.simple,c=s?.config,year=data.year;
- const vals=c?.months[budgetMonth]||{},future=budgetMonth>localDate().slice(0,7);
- const input=(id,label,v)=>`<label>${label}<input class="private-input" type="number" inputmode="decimal" name="${id}" step="0.01" min="0" required value="${esc(v??'0')}"></label>`;
- const field=k=>input(k,simpleFields[k],k==='income'?vals.cycle??vals.income:vals[k]);
+ const input=(id,label,v)=>`<label>${label}<input class="private-input" type="number" inputmode="numeric" name="${id}" step="1" min="0" required value="${Math.round(Number(v||0))}"></label>`;
  const accounts=state.accounts.filter(a=>visibleAccount(a)&&['checking','savings','debit'].includes(a.bank_type));
- const secondary=['support','allowance','home','education','annual','extra'];
  if($('#modal').open)closeModal();
  modal(c?'Edit monthly plan':'Simple budget · '+year,`<form id="simple-editor">
- ${c?`<label>Apply edited amounts to<select name="span">
- <option value="month">${fundMonthLabel(budgetMonth)} only</option>
- <option value="forward" ${budgetIndex()>0?'selected':''}>${fundMonthLabel(budgetMonth)} through December</option>
- <option value="year" ${budgetIndex()===0&&future?'selected':''}>All of ${year}</option></select></label>`:
- `<p>Set monthly amounts for ${year}. This replaces the household plan for this year. Older limits and transaction categories are preserved.</p>`}
- <div class="sf-edit">${['income','everyday','travel','retirement'].map(field).join('')}</div>
- <div id="sf-preview" aria-live="polite"></div>
- <p class="help">Use take-home pay after payroll deductions. Include only retirement funded from that pay.</p>
- <details ${!c||secondary.includes(focus)?'open':''}><summary>Commitments & other costs</summary>
- <div class="sf-edit">${secondary.map(field).join('')}</div>
-  <p class="help">Other annual bills cover insurance, giving, taxes and fees. Use additional costs for reserves or living costs outside Maal.</p>
- <label>Allowance account for ${year}<select name="account"><option value="">No separate account</option>
+ <div class="sf-prefs">
+ ${c?`<label>Apply changes to<select name="span">
+ <option value="year">All of ${year}</option>
+ ${budgetIndex()>0&&budgetIndex()<11?`<option value="forward" selected>${budgetNames[budgetIndex()]} – Dec ${year}</option>`:''}
+ <option value="month" ${budgetIndex()===11?'selected':''}>${fundMonthLabel(budgetMonth)} only</option></select></label>`:
+ `<span>All of ${year}</span>`}
+ <label>Columns<select name="columns"><option value="both">Both</option><option value="month">Monthly</option><option value="annual">Annual</option></select></label></div>
+ <div class="sf-gridrow sf-colhead"><span>Category · USD</span><span>Monthly</span><span>Annual</span></div>
+ <div id="sf-grid"></div>
+ <div id="sf-notice" role="alert"></div>
+ <div class="sf-gridrow" id="sf-preview" aria-live="polite"></div>
+ <p class="help">Enter either amount. Annual covers all of ${year}. Expand a category to adjust its split.</p>
+ <details><summary>Allowance account · ${year}</summary>
+ <label>Bank account<select name="account"><option value="">No separate account</option>
  ${accounts.map(a=>`<option value="${esc(a.id)}" ${a.id===c?.account?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
  <p class="help">Personal purchases on this account use the allowance only. Funding transfers stay excluded.</p></details>
  <details ${focus==='funds'?'open':''}><summary>Opening balances & bill dates · ${year}</summary>
@@ -137,20 +277,9 @@ function simpleEditor(focus){
  ${formFooter('Save plan')}</form>`);
  const f=$('#simple-editor'),item=k=>f.elements.namedItem(k),read=k=>item(k).value;
  const initial=new FormData(f),rev=data.revision,month=budgetMonth;
- function preview(){
-  const n=k=>Math.round(Number(read(k))*100);
-  const left=n('income')-Object.keys(simpleFields).filter(k=>k!=='income').reduce((sum,k)=>sum+n(k),0);
-  const sum=k=>Array.from({length:12},(_,i)=>{
-   const key=year+'-'+String(i+1).padStart(2,'0');
-   if(!c||read(k)!==initial.get(k)&&(read('span')==='year'||key===month||read('span')==='forward'&&key>month))return n(k);
-   const saved=c.months[key];
-   return Math.round(Number(k==='income'?saved.cycle??saved.income:saved[k])*100);
-  }).reduce((a,b)=>a+b,0)/100;
-  $('#sf-preview').innerHTML=simpleBalance(left/100)+`<div class="sf-edit-note"><span>${year} income · ${budgetMoney(sum('income'))}</span><span>Travel · ${budgetMoney(sum('travel'))}</span><span>Retirement · ${budgetMoney(sum('retirement'))}</span></div>`;
- }
- f.addEventListener('input',preview);preview();
+ const snapshot=planEditorGrid(f,data.layout,month,focus);
+ item('columns').addEventListener('change',()=>f.dataset.columns=read('columns'));
  if(focus==='funds')item('payday').focus();
- else if(focus&&simpleFields[focus])item(focus).select();
  f.addEventListener('submit',async e=>{
   e.preventDefault();e.stopPropagation();
   const button=f.querySelector('[type=submit]');
@@ -160,14 +289,13 @@ function simpleEditor(focus){
    if(amountsHidden)throw Error('Show amounts before saving.');
    if(rev!==state.revision)throw Error('The plan changed. Reopen the editor.');
    const changed=k=>!c||read(k)!==initial.get(k);
-   const amounts=Object.fromEntries(Object.keys(simpleFields).filter(changed).map(k=>[k,read(k)]));
-   const payload={month,span:c?read('span'):'year',amounts,opening:{},bills:{},payday:Number(read('payday')),reserve:item('reserve').checked};
+   const payload={month,span:c?read('span'):'year',...snapshot(),opening:{},bills:{},payday:Number(read('payday')),reserve:item('reserve').checked};
    if(changed('account'))payload.account=read('account')||null;
    for(const k of simpleFunds){
     const date=read('due_'+k),amount=read('bill_'+k);
     if(Boolean(date)!==(Number(amount)>0))throw Error('For '+simpleFields[k]+', enter both the next bill and its date, or clear the date and set the bill to zero.');
-    payload.opening[k]=read('open_'+k);
-    payload.bills[k]=date?{date,amount}:null;
+    if(changed('open_'+k))payload.opening[k]=read('open_'+k);
+    if(changed('due_'+k)||changed('bill_'+k))payload.bills[k]=date?{date,amount}:null;
    }
    await api('/api/planning/simple','POST',payload);
    closeModal();budgetCache=null;await refresh();announce('Budget saved.');
@@ -178,6 +306,7 @@ document.addEventListener('click',e=>{
  const button=e.target.closest?.('button');if(!button)return;
  if(button.dataset.page==='budget')showEmergency=button.classList.contains('home-fund');
  if('simpleEdit' in button.dataset)simpleEditor(button.dataset.simpleEdit);
+ if(button.dataset.group&&button.closest('.sf-review-row'))planActivity(button.dataset.group);
  if(button.dataset.simpleActivity)simpleActivity(button.dataset.simpleActivity);
  if(button.dataset.simpleMonth){budgetMonth=button.dataset.simpleMonth;simpleStarted=true;setPage('budget');}
 },true);

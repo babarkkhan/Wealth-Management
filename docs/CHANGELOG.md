@@ -1,5 +1,11 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-27 - Monthly and annual budget editing
+
+- [Edit either column](../README.md#set-a-household-budget) in whole dollars and see the other update instantly. Hide one column on smaller screens.
+- Start with eight groups. Expand a group to change the split or adjust how many children share the education budget.
+- Compare planned amounts with posted activity and inspect the underlying transactions without changing their categories.
+
 ## 2026-12-27 - A simpler household budget
 
 - Set one everyday limit and keep detailed categories for reporting. See how posted purchases, pending charges and refunds affect what's left.

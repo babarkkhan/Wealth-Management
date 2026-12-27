@@ -2,7 +2,7 @@
 from calendar import monthrange
 from decimal import Decimal as D
 
-from . import categories, coverage, model as m, ownership, zakat
+from . import categories, coverage, model as m, ownership, zakat, plan_lines
 
 FUNDS = ('education', 'travel', 'annual')
 FIELDS = ('income', 'everyday', 'support', 'allowance', 'home', *FUNDS, 'retirement', 'extra')
@@ -23,20 +23,26 @@ def save(data, values):
     span = m.choice(values.get('span'), ('year', 'forward', 'month'))
     if not '1900' <= year <= '2100':
         raise ValueError('Choose a valid budget year.')
-    changes = values.get('amounts')
+    detailed = 'lines' in values
+    changes = {} if detailed else values.get('amounts')
     if not isinstance(changes, dict) or not changes.keys() <= set(FIELDS):
         raise ValueError('Check the monthly plan fields.')
     changes = {k: amount(v) for k, v in changes.items()}
     plans = data.setdefault('flex_plans', {})
     keys = [f'{year}-{n:02}' for n in range(1, 13)]
     if year not in plans:
-        if span != 'year' or set(changes) != set(FIELDS):
+        complete = (isinstance(values['lines'],dict) and set(values['lines'])==set(keys)) if detailed else set(changes)==set(FIELDS)
+        if span != 'year' or not complete:
             raise ValueError('Start with a complete yearly plan.')
         pay = [r for r in data.get('planning_records', []) if is_pay_plan(r)
                and r['date'][:7] <= keys[0] and (not r.get('until') or r['until'] >= keys[-1]+'-31')]
         plans[year] = dict(months={k: {} for k in keys}, opening={}, bills={}, reserve=False,
                            payday=1, account=None, pay_id=pay[0]['id'] if len(pay)==1 else None)
     plan = plans[year]
+    if detailed:
+        plan_lines.apply(plan, values, key, span)
+    elif changes and any('lines' in row for row in plan['months'].values()):
+        raise ValueError('Refresh Maal to edit this itemized plan.')
     for month in keys:
         if span == 'month' and month != key or span == 'forward' and month < key:
             continue
@@ -112,7 +118,7 @@ def report(data, year, today):
         return None
     keys = sorted(cfg['months'])
     accounts = {a['id']: a for a in ownership.visible(data)['accounts'] if not a.get('archived')}
-    months = {key: dict(plan=totals(cfg['months'][key]), spent={}, pending={}, entries={},
+    months = {key: dict(plan=totals(cfg['months'][key]), spent={}, pending={}, entries={}, groups={}, activity={},
                         unknown=0, partial=False, funds={}) for key in keys}
     for t in data['transactions']:
         key = t['date'][:7]
@@ -124,16 +130,22 @@ def report(data, year, today):
             r['unknown'] += 1
             if not pending or D(t['amount']) >= 0:
                 continue
-        elif t['kind'] not in ('expense','refund'):
+        elif t['kind'] not in ('expense','refund','income'):
             continue
-        group = bucket(t, cfg['account'])
-        if not group or pending and D(t['amount']) >= 0:
+        target = plan_lines.group_for(t, cfg['account'])
+        if not target or pending and D(t['amount']) >= 0:
             continue
         try:
             value = zakat.convert(data, -D(t['amount']), accounts[t['account_id']]['currency'], 'USD', t['date'])[0]
         except ValueError:
             r['partial'] = True
             continue
+        r['activity'].setdefault(target,[]).append(t['id'])
+        if not pending:
+            r['groups'][target]=m.fmt(D(r['groups'].get(target,0))+D(m.fmt(-value if target=='income' else value)))
+        if target=='income':
+            continue
+        group = bucket(t, cfg['account'])
         sums = r['pending' if pending else 'spent']
         sums[group] = m.fmt(D(sums.get(group,0)) + D(m.fmt(value)))
         r['entries'].setdefault(group, []).append(t['id'])

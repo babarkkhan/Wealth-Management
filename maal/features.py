@@ -38,7 +38,8 @@ def register(app, vault, mutate, body):
         scope = m.choice(request.args.get('scope', 'household'), ownership.SCOPES)
         result = budget.annual(data, request.args.get('month', m.today()[:7]), scope)
         if scope == 'household':
-            from . import flex
+            from . import flex, plan_lines
+            result['layout'] = plan_lines.layout(data, result['year'])
             result['simple'] = flex.report(data, result['year'], m.today())
             result['emergency'] = emergency.report(data)
         return jsonify(result)

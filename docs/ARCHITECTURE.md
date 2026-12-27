@@ -13,7 +13,7 @@ Maal runs in a single Python process with a responsive HTML, CSS and JavaScript 
 | `maal/duplicates.py` and `maal/transfers.py` | Identity checks, possible repeats and transfer review |
 | `maal/valuations.py` and `maal/portfolios.py` | Dated balance selection, source comparisons and holdings |
 | `maal/investment_files.py` | Open-lot snapshots and dated balance imports with preview and undo |
-| `maal/flex.py` and `maal/planning.py` | Year-specific spending limits, monthly income estimates, planned fund balances and links to scheduled pay |
+| `maal/plan_lines.py`, `maal/flex.py` and `maal/planning.py` | Whole-dollar line allocations, reporting group mappings, planned fund balances and links to scheduled pay |
 | `maal/static/` | Browser workspace, reporting, planning, review and preferences |
 
 A fetch stages provider data before a mapping can post it. Balances, posted activity and positions are separate observations. Repeated fetches reuse provider identities. A second legitimate purchase can share a date and amount with the first. Ambiguous cases remain available for review.
