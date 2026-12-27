@@ -66,6 +66,8 @@ Household actuals exclude hidden accounts, pending entries, transfers, investmen
 
 ### Emergency fund
 
+On **Home** in the Household view, look below net worth for months of coverage after credit card payments. This uses current balances even when you select a historical period. Select the figure to open the budget. **Hide amounts** masks the number.
+
 In **Monthly budget → Household**, open **Edit essentials**. Choose the bills you would keep paying during a loss of income. Each checked category follows its monthly budget unless you enter a separate emergency amount. Preview the impact before saving. The regular budget stays unchanged.
 
 Leave the reference month blank to use the current or next saved household plan. Select a month to pin a different scenario. Set a month target and subtract cash already committed to other bills. Expand **Balances** to check the sources and dates.
@@ -84,7 +86,7 @@ Open **Statements & benefits** and select a visible bank account or card.
 
 ![Statement checks and example card benefits with amounts hidden](docs/screenshots/statements.jpg)
 
-![Overview with illustrative accounts and amounts hidden](docs/screenshots/overview.jpg)
+![Home showing emergency coverage after credit cards with amounts hidden](docs/screenshots/home-coverage.jpg)
 
 Screenshots use a disposable workspace. Nothing is preloaded. Reporting is USD-first. Institution coverage, feed history and statement formats vary. Verify reports and estimates against your original records. For access from a phone, use the [authenticated HTTPS setup](docs/SETUP.md#remote-access).
 

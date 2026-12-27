@@ -195,6 +195,18 @@ function recentActivity(){
  return `<section class="card latest"><div class="card-head"><h2>Recent transactions</h2><button class="link-button" data-recent-all>View all ${icon('arrow')}</button></div>
  ${rows.map(t=>`<button class="latest-row" data-action="edit" data-id="${esc(t.id)}"><span class="latest-icon">${categoryIcon(categoryInfo(t.category))}</span><span><strong>${esc(t.description)}</strong><small>${esc(accountName(t.account_id))} · ${wealthDate(t.date)}${t.status==='pending'?' · Pending':''}</small></span><strong>${uiSignedCash(t)}</strong></button>`).join('')||'<p class="card-body">No everyday transactions in this period.</p>'}</section>`;
 }
+function homeEmergencyFund(){
+ if(reportScope!=='household')return '';
+ const fund=state.workspace?.emergency;
+ const value=fund?.after_cards;
+ const text=value==null?(fund?'Check inputs':'Set up'):privateText(value)+' months';
+ const label=fund?.partial?'Estimate · check balances':'Current coverage';
+ return `<button type="button" class="home-fund" data-page="budget">
+  ${icon('insurance')}<span>Emergency fund<small>After credit card payments</small></span>
+  <strong>${text}${fund&&value!=null?`<small>${label}</small>`:''}</strong>${icon('arrow')}
+ </button>`;
+}
+
 function wealthOverview(alerts){
  const t=totals,hasMetals=t.metal_value!=null;
  worthPage=0;worthFullOnly=false;
@@ -206,6 +218,7 @@ function wealthOverview(alerts){
  return `<div class="wealth-grid"><section class="card worth" aria-label="Financial summary">
  <div class="worth-top"><h2>${hasMetals?'Net worth':'Account net worth'}${t.net_worth_partial||t.metal_partial?' · partial':''}</h2><button class="link-button" data-page="accounts">Accounts ${icon('arrow')}</button></div>
  <div class="worth-value">${cash(hasMetals?t.total_net_worth:known?t.net_worth:null)}</div>
+ ${homeEmergencyFund()}
  <div class="worth-panel">${worthPanel()}</div>
  <div class="worth-split"><div><span>Account assets</span><strong>${cash(known?t.assets:null)}</strong></div><div><span>Liabilities</span><strong class="worth-debt">${cash(debtKnown&&t.debts!=null?-Number(t.debts)||0:null)}</strong></div>
  ${hasMetals?`<div><span>Account net worth</span><strong>${cash(known?t.net_worth:null)}</strong></div>

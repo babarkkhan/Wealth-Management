@@ -4,8 +4,12 @@ from . import model as m, ownership, transfers, duplicates, zakat, planning, his
 
 
 def state(data):
+    from . import emergency
     visible = ownership.visible(data)
+    # Home follows the current vault snapshot, independently of the chart's date range.
+    fund = emergency.report(data) if data.get('emergency_fund', {}).get('essentials') else None
     return dict(zakat=zakat.view(data), transfers=transfers.candidates(visible), duplicates=duplicates.candidates(visible),
+                emergency={k: fund[k] for k in ('after_cards', 'partial')} if fund else None,
                 unassigned=sum(ownership.owner(a)=='unassigned' for a in visible['accounts']))
 
 

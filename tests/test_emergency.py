@@ -87,3 +87,25 @@ def test_preview_privacy_validation_persistence_and_revision(api):
     assert req(path, 'POST', body, **{'If-Match': '0'}).status_code == 409
     assert req(year).json['emergency']['monthly'] == '35.40'
     assert 'emergency' not in req(year + '&scope=' + ownership.SCOPES[1]).json
+
+
+def test_home_uses_current_after_card_coverage_and_tracks_new_balances(api):
+    app, _, req, _ = api
+    vault = app.extensions['vault']
+    def home():
+        return req('/api/state').json['workspace']['emergency']
+    assert home() is None
+    def seed(data):
+        d = fixture()
+        data.update(accounts=d['accounts'], balances=d['balances'], rates=d['rates'])
+        emergency.save(data, dict(target=6, reserved='50', essentials={'Housing': '100'}))
+    vault.mutate(vault.read()['revision'], seed)
+    year = req('/api/planning/year?month=2024-01').json['emergency']
+    assert home() == dict(after_cards=year['after_cards'], partial=year['partial'])
+    assert year['after_cards'] != year['months']
+    def card_change(data):
+        next(b for b in data['balances'] if b['account_id'] == 'debt')['amount'] = '900'
+    vault.mutate(vault.read()['revision'], card_change)
+    assert home()['after_cards'] == '0.00'
+    vault.mutate(vault.read()['revision'], lambda d: d.update(balances=[]))
+    assert home() == dict(after_cards=None, partial=True)

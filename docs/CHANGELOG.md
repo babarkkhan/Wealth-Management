@@ -1,5 +1,9 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-26 - Emergency coverage on Home
+
+- Check how many months of essentials your current cash covers after reserves and credit card payments. Select the figure below net worth to review your household budget.
+
 ## 2026-12-26 - Emergency fund
 
 - See how many months of essentials your liquid accounts cover, including a second estimate after card debt.
