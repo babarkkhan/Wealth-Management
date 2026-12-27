@@ -76,7 +76,7 @@ Stop Maal and [back up the workspace](docs/SETUP.md#backups). From your existing
 
 **Everyday money left** deducts posted spending and pending charges. It combines food, local transportation, memberships and everyday personal and household costs. Merchant refunds reduce the matching cost. Outgoing shared purchases count toward spending. Business costs and general reimbursements stay separate.
 
-Select a posted amount to see the transactions behind it. The budget groups use the detailed categories in Reports.
+Select a group name or **Posted** amount to see its breakdown. Select a subcategory to filter the transactions, then select **Total** to see them all again. Select a **Planned** amount to edit it.
 
 | Group | How it works |
 | --- | --- |
@@ -89,7 +89,15 @@ Select a posted amount to see the transactions behind it. The budget groups use 
 | Education | Per-child targets and a household total for posted costs. |
 | Other | Family support, personal spending, household purchases and remaining costs. |
 
-Shared categories such as utilities and communications stay at group level for actuals. The annual fund cards track education, vacation and other annual bills (insurance, giving, taxes and fees) across months. They reuse amounts in the plan without charging them twice.
+### Review actuals by subcategory
+
+Maal uses the ledger category first. For shared categories it also checks available details, such as a fuel label on a transportation charge. **Group only** means the transaction already counts in the total. A school payment, for example, counts once under Education even if the child is unknown. Use the dropdown next to the payment to select a child or return it to **Group only**. The selection saves immediately and leaves the reporting category and budget targets unchanged.
+
+Use the period menu inside a group to review a full year. For years without a simple plan, open **Budget groups** in the household budget. Earlier years can be reviewed without setting new targets.
+
+[Desktop breakdown](docs/screenshots/posted-groups.jpg) · [Phone breakdown](docs/screenshots/posted-groups-phone.jpg)
+
+The annual fund cards track education, vacation and other annual bills (insurance, giving, taxes and fees) across months. They reuse amounts in the plan without charging them twice.
 
 You can designate an allowance account for the year. Its personal purchases count against that allowance once. Own-account transfers and card payments remain outside spending.
 

@@ -41,8 +41,16 @@ def register(app, vault, mutate, body):
             from . import flex, plan_lines
             result['layout'] = plan_lines.layout(data, result['year'])
             result['simple'] = flex.report(data, result['year'], m.today())
+            if not result['simple']:
+                result['group_history'] = flex.activity(data, result['year'], m.today())
             result['emergency'] = emergency.report(data)
         return jsonify(result)
+
+    @app.post('/api/planning/detail')
+    def budget_detail():
+        from . import plan_lines
+        values=body()
+        return mutate(lambda d:plan_lines.assign_detail(d,values))
 
     @app.post('/api/planning/simple')
     def simple_budget():

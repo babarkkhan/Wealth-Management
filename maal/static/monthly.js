@@ -104,6 +104,7 @@ function budgetView(){
  <label>Budget month<input id="budget-month" type="month" min="1900-01" max="2100-12" value="${budgetMonth}"></label>
  <button class="secondary" aria-label="Next month" data-budget-step="1">›</button></div>
  ${home?'<div class="section-actions"><button class="secondary" data-bm-edit="">Edit limits</button><button class="primary" data-simple-edit>Use simple budget</button></div>':'<button class="primary" data-budget-add>Add monthly budget</button>'}</div>
+ ${home&&y.group_history?planHistory(y):''}
  ${home&&y.emergency?fundCard(y.emergency):''}
  ${budgetCalendar(y)}
  <div class="bm-mode">${[['month',budgetNames[budgetIndex()]+' '+y.year],['ytd','Year to date'],['full','Full year']].map(([id,label])=>`<button data-bm-mode="${id}" aria-pressed="${budgetMode===id}" ${id==='ytd'&&!y.through?'disabled':''}>${label}</button>`).join('')}</div>

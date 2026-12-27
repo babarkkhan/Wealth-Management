@@ -1,5 +1,10 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-27 - Posted spending by subcategory
+
+- [Open a budget group](../README.md#review-actuals-by-subcategory) to compare planned and posted amounts and filter the underlying transactions. You can review older years without creating a budget.
+- Maal assigns a subcategory when the evidence is clear. Less specific transactions still count once in their parent group. You can refine a shared category on a single transaction, including a school payment for a specific child.
+
 ## 2026-12-27 - Monthly and annual budget editing
 
 - [Edit either column](../README.md#set-a-household-budget) in whole dollars and see the other update instantly. Hide one column on smaller screens.

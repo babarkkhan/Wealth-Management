@@ -112,13 +112,12 @@ def bucket(t, account):
     return 'everyday'
 
 
-def report(data, year, today):
-    cfg = data.get('flex_plans', {}).get(year)
-    if not cfg:
-        return None
-    keys = sorted(cfg['months'])
+def activity(data, year, today):
+    cfg = data.get('flex_plans', {}).get(year, {})
+    giving = plan_lines.giving_links(data)
+    keys = [f'{year}-{i:02}' for i in range(1,13)]
     accounts = {a['id']: a for a in ownership.visible(data)['accounts'] if not a.get('archived')}
-    months = {key: dict(plan=totals(cfg['months'][key]), spent={}, pending={}, entries={}, groups={}, activity={},
+    months = {key: dict(spent={}, pending={}, entries={}, groups={}, activity={}, detail={},
                         unknown=0, partial=False, funds={}) for key in keys}
     for t in data['transactions']:
         key = t['date'][:7]
@@ -126,13 +125,13 @@ def report(data, year, today):
             continue
         r = months[key]
         pending = t['status'] == 'pending'
-        if t['kind'] == 'unresolved':
+        if t['kind'] == 'unresolved' or (t['kind'] in ('expense','income','refund') and categories.needs_review(t['category'])):
             r['unknown'] += 1
             if not pending or D(t['amount']) >= 0:
                 continue
         elif t['kind'] not in ('expense','refund','income'):
             continue
-        target = plan_lines.group_for(t, cfg['account'])
+        target = plan_lines.group_for(t, cfg.get('account'))
         if not target or pending and D(t['amount']) >= 0:
             continue
         try:
@@ -142,13 +141,24 @@ def report(data, year, today):
             continue
         r['activity'].setdefault(target,[]).append(t['id'])
         if not pending:
-            r['groups'][target]=m.fmt(D(r['groups'].get(target,0))+D(m.fmt(-value if target=='income' else value)))
+            amount=m.fmt(-value if target=='income' else value)
+            r['groups'][target]=m.fmt(D(r['groups'].get(target,0))+D(amount))
+            line,choices,_=plan_lines.detail(t,target,cfg,t['id'] in giving)
+            r['detail'][t['id']]=dict(line=line,amount=amount,choices=choices)
         if target=='income':
             continue
-        group = bucket(t, cfg['account'])
+        group = bucket(t, cfg.get('account'))
         sums = r['pending' if pending else 'spent']
         sums[group] = m.fmt(D(sums.get(group,0)) + D(m.fmt(value)))
         r['entries'].setdefault(group, []).append(t['id'])
+    return months
+
+
+def report(data, year, today):
+    cfg = data.get('flex_plans', {}).get(year)
+    if not cfg:
+        return None
+    months=activity(data,year,today)
     balances = {f:D(cfg['opening'].get(f,0)) for f in FUNDS}
     annual = {k:ZERO for k in FIELDS}
     funded = {f:ZERO for f in FUNDS}
@@ -156,6 +166,7 @@ def report(data, year, today):
     gaps = {}
     for key, r in months.items():
         limits = cfg['months'][key]
+        r['plan']=totals(limits)
         for k in FIELDS:
             annual[k] += D(r['plan']['income'] if k=='income' else limits[k])
         r['left'] = m.fmt(D(limits['everyday'])-D(r['spent'].get('everyday',0))-D(r['pending'].get('everyday',0)))
@@ -177,4 +188,6 @@ def report(data, year, today):
     return dict(config=cfg, months=months, annual={k:m.fmt(v) for k,v in annual.items()},
                 totals=totals(annual), gaps=gaps, as_of=today,
                 reserved=m.fmt(sum((max(ZERO,v) for v in balances.values()), ZERO) if cfg['reserve'] else ZERO),
-                account_missing=bool(cfg['account'] and cfg['account'] not in accounts))
+                account_missing=bool(cfg['account'] and not any(
+                    a['id']==cfg['account'] and not a.get('hidden') and not a.get('archived')
+                    for a in data['accounts'])))

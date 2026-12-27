@@ -21,30 +21,132 @@ function simplePlanSummary(p){
  <p class="help">The simple budget replaces older household limits and allocations in its plan year. Older records remain below.</p>
  ${wsButton('plan','','Add plan / history',true)}</div></section>`;
 }
+function planRollup(data,period,id){
+ const [,label,items]=data.layout.groups.find(([key])=>key===id);
+ const months=data.simple?.months||data.group_history;
+ const keys=Object.keys(months).filter(k=>k.startsWith(period));
+ const plan=data.simple?data.layout.lines:null;
+ const names=new Map(items);
+ const lines=items.map(([key,name])=>({key,name,amount:0,count:0,
+  planned:plan?keys.reduce((n,k)=>n+plan[k][key],0):null}));
+ const total={key:'all',name:'Total',amount:0,count:0,planned:plan?lines.reduce((n,r)=>n+r.planned,0):null};
+ const parent={key:'parent',name:'Group only',planned:null,amount:0,count:0};
+ const lookup=new Map(lines.map(r=>[r.key,r]));
+ const records=new Map();
+ for(const k of keys){
+  const r=months[k];
+  for(const uid of r.activity[id]||[]){
+   const detail=r.detail[uid];
+   if(!detail)continue;
+   const line=lookup.get(detail.line)||parent;
+   const cents=Math.round(Number(detail.amount)*100);
+   line.amount+=cents;line.count++;total.amount+=cents;total.count++;
+   records.set(uid,{...detail,key:line.key});
+  }
+ }
+ if(parent.count)lines.push(parent);
+ return {label,lines,total,records,names,partial:keys.some(k=>months[k].partial)};
+}
+function planHistory(data){
+ const period=budgetMode==='month'?budgetMonth:data.year;
+ return `<details class="card bm-more sf-history"><summary>Budget groups · ${budgetMode==='month'?fundMonthLabel(period):period}</summary>
+ ${data.layout.groups.map(([id,name])=>{
+  const {total}=planRollup(data,period,id);
+  return `<button class="sf-line" data-plan-group="${id}" data-period="${period}"><span>${name}</span><b>${budgetMoney(total.amount/100)}</b>${icon('arrow')}</button>`;
+ }).join('')}</details>`;
+}
 function planReview(data,key){
  const {layout,simple}=data,month=simple.months[key],future=key>simple.as_of.slice(0,7);
  return '<div class="sf-review-head"><span>Monthly plan</span><span>Planned</span><span>Posted</span></div>'+layout.groups.map(([id,label,items])=>{
   const amount=planSum(layout.lines[key],items.map(([k])=>k));
-  return `<div class="sf-review-row"><button data-simple-edit="${id}">${label}</button><button data-simple-edit="${id}" aria-label="Edit ${label}">${budgetMoney(amount)}</button><button data-group="${id}" aria-label="View ${label} activity">${budgetMoney(future?null:month.groups[id]||0)}</button></div>`;
+  return `<div class="sf-review-row"><button data-plan-group="${id}">${icon('arrow')}${label}</button><button data-simple-edit="${id}" aria-label="Edit ${label}">${budgetMoney(amount)}</button><button data-plan-group="${id}" aria-label="View ${label} activity">${budgetMoney(future?null:month.groups[id]||0)}</button></div>`;
  }).join('');
 }
-function planActivity(id){
- const {layout,simple}=budgetCache.data;
- const [,label,items]=layout.groups.find(([k])=>k===id);
- const group=simple.months[budgetMonth],ids=new Set(group.activity[id]||[]);
- const notes={
-  income:'Posted salary and other income. Estimated pay stays in the plan.',
-  savings:'Vacation includes flights and hotels. Giving uses Gifts/Charity. Transfers and investment activity stay out of spending.',
-  bills:'Utilities and communications share a ledger category. Memberships and insurance also count here.',
-  housing:'Housing includes household help. Hotels use Vacation.',
-  food:'Groceries, dining and coffee.',
-  transport:'All transportation, including transit, taxis and fuel. The ledger does not separate car and fuel.',
-  education:'School charges count once for the family. Individual child amounts are planning targets.',
-  other:'Personal costs and family support, including purchases from the allowance account. Transfers and business expenses are excluded.'
- };
- const activity=state.transactions.filter(t=>ids.has(t.id)&&t.status==='posted').sort((a,b)=>b.date.localeCompare(a.date));
- modal(label,`<p>${notes[id]}</p><button class="link-button" data-simple-edit="${id}">Edit plan</button>
- <div class="sf-detail">${activity.map(t=>`<div class="row"><div><strong>${esc(t.description)}</strong><small>${esc(t.date)} · ${esc(t.category)}</small></div><strong>${planTransactionMoney(t)}</strong></div>`).join('')||'<p>No posted activity.</p>'}</div>`);
+function planActivity(id,period=budgetMonth){
+ let data=budgetCache.data,filter='all',limit=40;
+ const years=[...new Set([data.year,...state.transactions.filter(transactionInScope).map(t=>t.date.slice(0,4))])].sort().reverse();
+ const label=data.layout.groups.find(([k])=>k===id)[1];
+ modal(label,`<section id="sf-activity">
+ <div class="sf-detail-head"><select aria-label="Activity period"><option value="${budgetMonth}">${fundMonthLabel(budgetMonth)}</option>
+ ${years.map(y=>`<option value="${y}">Full year · ${y}</option>`).join('')}</select>
+ ${data.simple?'<button class="link-button" data-simple-edit="'+id+'">Edit plan</button>':''}</div>
+ <div role="status" class="sf-saved"></div><div class="sf-detail-body"></div></section>`);
+ const root=$('#sf-activity'),body=root.querySelector('.sf-detail-body'),picker=root.querySelector('select');
+ picker.value=period;
+ function draw(){
+  const edit=root.querySelector('[data-simple-edit]');
+  if(edit)edit.hidden=period!==budgetMonth;
+  const {lines,total,records,names,partial}=planRollup(data,period,id);
+  const future=period>localDate().slice(0,period.length===4?4:7);
+  if(!lines.some(r=>r.key===filter))filter='all';
+  const showPlan=total.planned!==null;
+  const row=r=>`<button class="sf-split" data-line="${r.key}" aria-pressed="${r.key===filter}">
+   <span>${esc(r.name)}${r.count?' <small>('+r.count+')</small>':''}</span>
+   ${showPlan?'<span>'+budgetMoney(r.planned)+'</span>':''}<b>${budgetMoney(future?null:r.amount/100)}</b></button>`;
+  const matches=state.transactions.filter(t=>records.has(t.id)&&(filter==='all'||records.get(t.id).key===filter)).sort((a,b)=>b.date.localeCompare(a.date));
+  body.innerHTML=`<div class="sf-breakdown ${showPlan?'':'sf-no-plan'}">
+  <div class="sf-split"><span>Subcategory</span>${showPlan?'<span>Planned</span>':''}<span>Posted</span></div>
+  ${row(total)}${lines.filter(r=>showPlan||r.count).map(row).join('')}</div>
+  ${partial?'<p class="warning">Missing conversions. Totals are incomplete.</p>':''}
+  ${id==='savings'?'<p class="help">Posted amounts include trips and giving. Savings transfers stay outside spending.</p>':''}
+  <div class="sf-matches"><h3>${matches.length} transaction${matches.length===1?'':'s'}</h3>
+  ${matches.slice(0,limit).map(t=>{
+   const d=records.get(t.id);
+   const options=d.choices.length?`<select aria-label="Budget line for ${esc(t.description)}" data-refine="${esc(t.id)}">
+    <option value="">Group only</option>${d.choices.map(k=>`<option value="${k}" ${d.line===k?'selected':''}>${esc(names.get(k))}</option>`).join('')}</select>`:'';
+   return `<article><button data-posting="${esc(t.id)}"><strong>${esc(t.description)}</strong>
+   <b class="${Number(t.amount)<0?'sf-outflow':''}">${planTransactionMoney(t)}</b>
+   <small>${esc(t.date)} · ${esc(t.category)}${!options&&d.line&&names.get(d.line)!==t.category?' → '+esc(names.get(d.line)):''}</small></button>${options}</article>`;
+  }).join('')||'<p class="subtle">No posted transactions for this selection.</p>'}
+  ${matches.length>limit?'<button class="secondary" data-show-more>Show more</button>':''}</div>`;
+ }
+ function busy(value){
+  root.querySelectorAll('button,select').forEach(el=>el.disabled=value);
+  root.setAttribute('aria-busy',String(value));
+ }
+ root.addEventListener('click',event=>{
+  const b=event.target.closest('button');if(!b)return;
+  if(b.dataset.posting){closeModal();transactionModal(b.dataset.posting);return;}
+  if(b.dataset.line){
+   filter=filter===b.dataset.line?'all':b.dataset.line;limit=40;draw();
+   body.querySelector('[data-line="'+filter+'"]')?.focus({preventScroll:true});
+   if(filter!=='all')body.querySelector('.sf-matches h3')?.scrollIntoView({block:'nearest'});
+  }
+  if('showMore' in b.dataset){limit+=40;draw();}
+ });
+ root.addEventListener('change',async event=>{
+  const input=event.target,uid=input.dataset.refine;
+  const next=input===picker?picker.value:period;
+  const key=next.slice(0,4),prior=$('#modal').scrollTop;
+  busy(true);
+  try{
+   if(uid){
+    if(data.revision!==state.revision)throw Error('Activity changed. Reopen this group to continue.');
+    await api('/api/planning/detail','POST',{id:uid,parent:id,line:input.value||null});
+    budgetCache=null;await refresh();
+   }
+   if(uid||key!==data.year){
+    const response=await api('/api/planning/year?month='+key+'-01&scope=household');
+    if(response.revision!==state.revision)throw Error('Activity changed. Reopen this group to continue.');
+    data=response;
+   }
+   if(!root.isConnected)return;
+   period=next;
+   if(!uid){filter='all';limit=40;}
+   draw();
+   const status=root.querySelector('.sf-saved');
+   status.textContent=uid?'Saved':'';
+   clearTimeout(root.savedTimer);
+   if(uid){
+    $('#modal').scrollTop=prior;
+    root.savedTimer=setTimeout(()=>{status.textContent='';},2000);
+   }
+   $('#form-error')?.classList.add('hidden');
+  }catch(error){
+   if(root.isConnected){picker.value=period;draw();formError(error);}
+  }finally{busy(false);}
+ });
+ draw();
 }
 function planTransactionMoney(t){
  const code=state.accounts.find(a=>a.id===t.account_id)?.currency||'USD';
@@ -306,7 +408,7 @@ document.addEventListener('click',e=>{
  const button=e.target.closest?.('button');if(!button)return;
  if(button.dataset.page==='budget')showEmergency=button.classList.contains('home-fund');
  if('simpleEdit' in button.dataset)simpleEditor(button.dataset.simpleEdit);
- if(button.dataset.group&&button.closest('.sf-review-row'))planActivity(button.dataset.group);
+ if(button.dataset.planGroup)planActivity(button.dataset.planGroup,button.dataset.period);
  if(button.dataset.simpleActivity)simpleActivity(button.dataset.simpleActivity);
  if(button.dataset.simpleMonth){budgetMonth=button.dataset.simpleMonth;simpleStarted=true;setPage('budget');}
 },true);

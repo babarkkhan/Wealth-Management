@@ -1,5 +1,6 @@
 """Whole-dollar household planning. Transaction categories stay unchanged."""
 from decimal import Decimal, ROUND_HALF_UP
+import re
 
 from . import categories, model as m
 
@@ -123,7 +124,7 @@ def apply(cfg, values, key, span):
 
 
 def group_for(t,account):
-    category=categories.canonical(t['category'])
+    category=categories.canonical(t['category'],t['kind'])
     group=categories.info(category)['group']
     if group in ('business','refund','movement'):
         return None
@@ -144,3 +145,81 @@ def group_for(t,account):
     if category=='Education':
         return 'education'
     return 'other'
+
+
+# The parent is determined by the ledger. Only refine within that parent.
+DIRECT = {**CATEGORIES, 'Other income':'other_income', 'Rental income':'other_income',
+          'Family support':'support', 'Flights':'travel', 'Accommodation':'travel',
+          'Bank fees':'fees','Taxes':'fees'}
+OPTIONS = {'Utilities & communications':('utilities','communications'),
+           'Transportation':('car','fuel'), 'Work income':('salary','other_income'),
+           'Gifts/Charity':('charity',)}
+
+
+def detail(t, parent, cfg, linked_giving=False):
+    """Return the line, available refinements and automatic match for a posting."""
+    category=categories.canonical(t['category'],t['kind'])
+    description=' '.join(t['description'].casefold().split())
+    if parent=='other' and cfg.get('account')==t['account_id']:
+        return 'allowance', (), 'allowance'
+    options=OPTIONS.get(category,())
+    default=DIRECT.get(category)
+    if parent=='income' and category not in ('Other income','Rental income','Work income'):
+        return None, (), None
+    if parent!='income' and categories.info(category)['group']=='income':
+        return None, (), None
+    if category=='Education':
+        options=tuple('child'+str(i) for i in range(1,cfg.get('children',5)+1))
+    elif category=='Transportation':
+        if re.search(r'\b(fuel|gasoline|petrol|gas station|diesel|gas pump)\b',description):
+            default='fuel'
+        elif re.search(r'\b(auto repair|auto detailing|car wash|oil change|tyre service|tire service|car rental|parking|tolls?)\b',description):
+            default='car'
+    elif category=='Utilities & communications':
+        if re.search(r'\b(telecom|mobile|cellular|internet|broadband|wireless|phone bill|esim|airalo|mobily)\b',description):
+            default='communications'
+        elif re.search(r'\b(electricity|electric co|water bill|water utility|power company|sewer|natural gas)\b',description):
+            default='utilities'
+    elif category=='Work income' and re.search(r'\b(payroll|salary|paycheck)\b',description):
+        default='salary'
+    elif category=='Gifts/Charity' and not linked_giving and not re.search(r'\b(donation|charity|zakah|zakat)\b',description):
+        default=None
+    saved=t.get('budget_detail',{})
+    if (options and saved.get('category')==category and saved.get('year')==t['date'][:4]
+            and saved.get('line') in (*options,None)):
+        return saved['line'],options,default
+    return default,options,default
+
+
+def giving_links(data):
+    from . import zakat
+    linked={}
+    for p in data.get('zakat_payments',[]):
+        uid=p.get('transaction_id')
+        if uid and not p.get('void') and not zakat.payment_issue(data,p):
+            linked[uid]=linked.get(uid,Decimal(0))+Decimal(p['amount'])
+    return {t['id'] for t in data['transactions'] if t['id'] in linked
+            and linked[t['id']]==-Decimal(t['amount'])} if linked else set()
+
+
+def assign_detail(data,values):
+    t=next((t for t in data['transactions'] if t['id']==values.get('id')),None)
+    if (not t or t['status']!='posted' or t['kind'] not in ('expense','income','refund')
+            or categories.needs_review(t['category']) or t.get('source_changed')):
+        raise ValueError('Choose a categorized posted transaction.')
+    a=m.account(data,t['account_id'])
+    if a.get('hidden') or a.get('archived'):
+        raise ValueError('Choose an active account.')
+    year=t['date'][:4]
+    cfg=data.get('flex_plans',{}).get(year,{})
+    parent=group_for(t,cfg.get('account'))
+    _,options,default=detail(t,parent,cfg,t['id'] in giving_links(data))
+    line=values.get('line')
+    if (not parent or parent!=values.get('parent') or not options or 'line' not in values
+            or line not in (*options,None)):
+        raise ValueError('Choose a line in the current budget group.')
+    if line==default:
+        t.pop('budget_detail',None)
+    else:
+        t['budget_detail']=dict(year=year,category=categories.canonical(t['category'],t['kind']),line=line)
+    m.audit(data,'budget_detail_updated',t['id'])
