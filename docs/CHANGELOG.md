@@ -1,5 +1,10 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-26 - Emergency fund
+
+- See how many months of essentials your liquid accounts cover, including a second estimate after card debt.
+- Choose essentials, preview changes, reserve cash and set a target without editing the regular budget. Check the balance dates directly in the editor.
+
 ## 2026-12-26 - Household budgets
 
 - Set monthly category limits in one edit. Apply changes for one month, through December or across a calendar year without duplicating older plans.

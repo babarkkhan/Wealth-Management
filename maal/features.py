@@ -29,9 +29,24 @@ def register(app, vault, mutate, body):
 
     @app.get('/api/planning/year')
     def budget_year():
-        from . import budget
-        return jsonify(budget.annual(vault.report_snapshot(), request.args.get('month', m.today()[:7]),
-                                     m.choice(request.args.get('scope', 'household'), ownership.SCOPES)))
+        from . import budget, emergency
+        data = vault.report_snapshot()
+        scope = m.choice(request.args.get('scope', 'household'), ownership.SCOPES)
+        result = budget.annual(data, request.args.get('month', m.today()[:7]), scope)
+        if scope == 'household':
+            result['emergency'] = emergency.report(data)
+        return jsonify(result)
+
+    @app.post('/api/planning/emergency/preview')
+    def emergency_preview():
+        from . import emergency
+        return jsonify(emergency.report(vault.report_snapshot(), preview=body()))
+
+    @app.post('/api/planning/emergency')
+    def emergency_save():
+        from . import emergency
+        values = body()
+        return mutate(lambda d: emergency.save(d, values))
 
     @app.post('/api/planning/limits')
     def household_limits():

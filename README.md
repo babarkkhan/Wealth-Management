@@ -64,6 +64,16 @@ Household actuals exclude hidden accounts, pending entries, transfers, investmen
 
 ![Monthly budget and category limits in a temporary workspace with amounts hidden](docs/screenshots/budget.jpg)
 
+### Emergency fund
+
+In **Monthly budget → Household**, open **Edit essentials**. Choose the bills you would keep paying during a loss of income. Each checked category follows its monthly budget unless you enter a separate emergency amount. Preview the impact before saving. The regular budget stays unchanged.
+
+Leave the reference month blank to use the current or next saved household plan. Select a month to pin a different scenario. Set a month target and subtract cash already committed to other bills. Expand **Balances** to check the sources and dates.
+
+Coverage divides current liquid balances less reserved cash by monthly essentials. A second estimate deducts outstanding credit card debt. The calculation uses visible checking, savings and debit balances, excludes investments and flags missing or stale data. A missing essential limit needs a budget or a custom amount before coverage can be calculated. No money moves.
+
+![Emergency fund with illustrative settings and amounts hidden](docs/screenshots/emergency.jpg)
+
 ## Check statements and track benefits
 
 Open **Statements & benefits** and select a visible bank account or card.

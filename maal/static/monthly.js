@@ -101,6 +101,7 @@ function budgetView(){
  <label>Budget month<input id="budget-month" type="month" min="1900-01" max="2100-12" value="${budgetMonth}"></label>
  <button class="secondary" aria-label="Next month" data-budget-step="1">›</button></div>
  ${home?'<button class="primary" data-bm-edit="">Edit limits</button>':'<button class="primary" data-budget-add>Add monthly budget</button>'}</div>
+ ${home&&y.emergency?fundCard(y.emergency):''}
  ${budgetCalendar(y)}
  <div class="bm-mode">${[['month',budgetNames[budgetIndex()]+' '+y.year],['ytd','Year to date'],['full','Full year']].map(([id,label])=>`<button data-bm-mode="${id}" aria-pressed="${budgetMode===id}" ${id==='ytd'&&!y.through?'disabled':''}>${label}</button>`).join('')}</div>
  <section class="card bm-summary ${over?'bm-over':''}" aria-label="Budget summary">
@@ -207,3 +208,110 @@ document.addEventListener('submit',async e=>{
   closeModal();budgetCache=null;await refresh();announce('Budget saved.');
  }catch(error){if($('#modal').open)formError(error);else announce(error.message,true);}finally{b.disabled=false;}
 },true);
+
+// Emergency settings are household-wide, independent of the calendar being browsed.
+function fundMonths(value){
+ return value==null?'—':privateText(value)+' months';
+}
+function fundMonthLabel(month){
+ return budgetNames[Number(month.slice(5))-1]+' '+month.slice(0,4);
+}
+function fundStatus(r){
+ if(!Object.keys(r.config.essentials).length)return 'Choose essential categories';
+ if(r.missing.length)return 'Missing limits · '+r.missing.map(esc).join(', ');
+ if(!Number(r.monthly))return 'Select a positive monthly amount';
+ if(r.available==null)return 'Add a current checking or savings balance';
+ return fundMonths(r.months);
+}
+function fundSummary(r){
+ const diff=Number(r.difference);
+ return `<div class="ef-metrics">
+ <div><small>Available cash</small><strong>${budgetMoney(r.available)}</strong></div>
+ <div><small>Monthly essentials</small><strong>${budgetMoney(r.monthly)}</strong></div>
+ <div><small>${r.config.target}-month goal</small><strong>${budgetMoney(r.goal)}</strong></div>
+ <div><small>${diff<0?'Still needed':'Above goal'}</small><strong>${budgetMoney(r.difference==null?null:Math.abs(diff))}</strong></div>
+ </div>${r.months==null?'':`<progress max="${r.config.target}" value="${Math.min(Number(r.months),r.config.target)}" aria-label="Months covered toward target"></progress>`}
+ <div class="ef-context"><span>${fundMonthLabel(r.month)} budget · current cash less reserves</span>
+ ${r.balances.some(a=>a.card)?`<span>After card balances · ${fundMonths(r.after_cards)}</span>`:''}</div>
+ ${r.partial?'<p class="warning">Estimate only. Check stale or missing balances and exchange rates.</p>':''}`;
+}
+function fundCard(r){
+ return `<section class="card ef-card" aria-label="Emergency fund">
+ <div class="ef-heading"><div><h2>Emergency fund</h2><strong class="ef-coverage">${fundStatus(r)}</strong></div>
+ <button class="secondary" data-fund-edit>Edit essentials</button></div>${fundSummary(r)}</section>`;
+}
+function fundValues(f){
+ const essentials={};
+ for(const row of f.querySelectorAll('[data-ef-row]')){
+  if(row.querySelector('[type=checkbox]').checked)
+   essentials[row.dataset.efRow]=row.querySelector('[type=number]').value||null;
+ }
+ return {essentials,target:Number(f.elements.target.value),reserved:f.elements.reserved.value||'0',month:f.elements.reference.value||null};
+}
+function fundEditor(r){
+ const cfg=r.config;
+ const liquid=r.balances.map(a=>`<div class="ef-account">
+ <div>${esc(a.name)}<small>${a.card?'Credit card':'Liquid'} · ${esc(a.date||'No balance')}${a.stale?' · Stale':''}</small></div>
+ <strong>${budgetMoney(a.amount)}</strong></div>`).join('');
+ const choices=budgetCatalog().map(c=>{
+  const selected=Object.hasOwn(cfg.essentials,c.id);
+  return `<div data-ef-row="${esc(c.id)}">
+   <label class="ef-choice"><input type="checkbox" ${selected?'checked':''}><span>${esc(c.name)}
+    <small data-ef-price>${r.limits[c.id]==null?'No limit':budgetMoney(r.limits[c.id])}</small></span></label>
+   <label><input aria-label="${esc(c.name)} emergency amount" type="number" min="0" step="0.01" inputmode="decimal" class="private-input" value="${esc(cfg.essentials[c.id]??'')}" placeholder="Use budget" ${selected?'':'disabled'}></label></div>`;
+ }).join('');
+ modal('Emergency fund',`<form id="ef-settings">
+ <div class="ef-preview">${fundSummary(r)}</div>
+ <details class="ef-sources"><summary>Balances · ${budgetMoney(r.liquid)} liquid</summary>
+ ${liquid||'<p>No visible bank balances.</p>'}
+ <p class="help">Checking, savings and debit balances count. The second estimate subtracts positive card debt. Hidden, archived and investment accounts are excluded.</p></details>
+ <div class="ef-controls">
+ <label>Target in months<input type="number" name="target" min="1" max="36" step="1" required value="${cfg.target}"></label>
+ <label>Cash reserved elsewhere<input type="number" class="private-input" min="0" step="0.01" name="reserved" inputmode="decimal" value="${esc(cfg.reserved)}"></label>
+ <label>Budget month<input name="reference" type="month" min="1900-01" max="2100-12" value="${esc(cfg.month||'')}"></label></div>
+ <p class="help">Leave the month blank to follow the current or next saved budget. Cash always uses the latest balances.</p>
+ <h3>Essential categories</h3>
+ <p class="help">Check what you would keep paying. Leave each amount blank to follow the budget, or enter an emergency amount. Your regular limits stay unchanged.</p>
+ <div class="ef-options">${choices}</div>
+ <div class="form-actions"><strong class="ef-live" role="status">${fundStatus(r)}</strong>
+ <button type="button" class="secondary" data-action="close">Cancel</button><button class="primary" type="submit">Save</button></div></form>`);
+ const f=$('#ef-settings'),live=f.querySelector('.ef-live'),preview=f.querySelector('.ef-preview');
+ const submit=f.querySelector('[type=submit]');
+ let timer,sequence=0;
+ function closePreview(){clearTimeout(timer);sequence++;}
+ $('#modal').addEventListener('close',closePreview,{once:true});
+ f.addEventListener('input',e=>{
+  const row=e.target.closest('[data-ef-row]');
+  if(row)row.querySelector('[type=number]').disabled=!row.querySelector('[type=checkbox]').checked;
+  closePreview();
+  const version=sequence;
+  live.textContent='Updating…';
+  preview.hidden=true;
+  if(!f.checkValidity()){live.textContent='Check inputs';return;}
+  timer=setTimeout(async()=>{
+   try{
+    const result=await api('/api/planning/emergency/preview','POST',fundValues(f));
+    if(version!==sequence)return;
+    if(result.revision!==r.revision)throw new Error('Refresh for new balances.');
+    for(const item of f.querySelectorAll('[data-ef-row]')){
+     const price=result.limits[item.dataset.efRow];
+     item.querySelector('[data-ef-price]').innerHTML=price==null?'No limit':budgetMoney(price);
+    }
+    live.innerHTML=fundStatus(result);preview.innerHTML=fundSummary(result);preview.hidden=false;
+   }catch(err){if(version===sequence)live.textContent=err.message;}
+  },180);
+ });
+ f.addEventListener('submit',async e=>{
+  e.stopPropagation();e.preventDefault();if(submit.disabled)return;
+  if(amountsHidden)return formError(new Error('Show amounts before saving.'));
+  if(state.revision!==r.revision)return formError(new Error('Refresh before editing your emergency fund.'));
+  closePreview();submit.disabled=true;
+  try{
+   await api('/api/planning/emergency','POST',fundValues(f));
+   closeModal();budgetCache=null;await refresh();announce('Emergency fund settings saved.');
+  }catch(err){formError(err);}finally{submit.disabled=false;}
+ });
+}
+document.addEventListener('click',e=>{
+ if(e.target.closest('[data-fund-edit]'))fundEditor(budgetCache.data.emergency);
+});

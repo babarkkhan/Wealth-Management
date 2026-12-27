@@ -71,3 +71,43 @@
  .bm .bm-category{padding:10px;font-size:12px}
  .bm .bm-line .private-value,.bm-category .private-value{white-space:normal}
 }
+
+.ef-card{padding:18px 20px}
+.ef-heading,.ef-context,.ef-account{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ef-heading h2,.ef-heading strong{margin:0}
+.ef-coverage{display:block;font-size:clamp(18px,2vw,26px);letter-spacing:-.5px;color:var(--deep);overflow-wrap:anywhere}
+.ef-metrics,.ef-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin:16px 0}
+.ef-metrics strong,.ef-account small,.ef-choice small{display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ef-metrics strong{font-size:16px;margin-top:5px}
+.ef-metrics small,.ef-context,.ef-choice small,.ef-account small{font-size:12px;color:var(--muted);font-weight:400}
+.ef-context{margin-top:10px}
+.ef-card progress,.ef-preview progress{height:6px}
+.amounts-hidden .ef-preview progress{visibility:hidden}
+.ef-sources{margin:16px 0;border-block:1px solid var(--line)}
+.ef-sources summary{cursor:pointer;padding:13px 0;color:var(--green);font-weight:600}
+.ef-account{padding:8px 0;overflow-wrap:anywhere}
+.ef-controls{grid-template-columns:1fr 1.25fr 1.25fr;margin-bottom:4px}
+#ef-settings label{margin:0;min-width:0}
+#ef-settings input{min-width:0}
+.ef-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.ef-options [data-ef-row]{display:grid;grid-template-columns:1fr 114px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+#ef-settings .ef-choice{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;cursor:pointer}
+#ef-settings .ef-choice input{width:18px;height:18px;flex:none;accent-color:var(--green);margin:0}
+#ef-settings [data-ef-row] input[type=number]{font-size:14px;padding:8px}
+#ef-settings input:disabled{visibility:hidden}
+#ef-settings .ef-live{margin-right:auto;color:var(--deep);align-self:center;overflow-wrap:anywhere}
+#ef-settings .form-actions{align-items:center}
+.ef-preview[hidden]{display:block;visibility:hidden}
+@media(max-width:720px){
+ .ef-card{padding:14px}
+ .ef-metrics,.ef-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .ef-controls label:last-child{grid-column:1/-1}
+ .ef-options{grid-template-columns:1fr}
+ .ef-heading button{min-height:44px}
+ .ef-context{gap:4px}
+ .ef-metrics strong{font-size:15px}
+ #ef-settings .ef-live{flex-basis:100%;text-align:center}
+ #ef-settings .form-actions{flex-wrap:wrap;gap:6px}
+ #ef-settings .form-actions button{min-width:90px;flex:1}
+ #ef-settings [data-ef-row] input[type=number]{font-size:16px}
+}

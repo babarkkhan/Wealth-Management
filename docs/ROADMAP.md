@@ -1,6 +1,6 @@
 # Roadmap
 
-Monthly category limits and annual comparisons are available in [Household budgets](../README.md#set-a-household-budget). Potential extensions include optional carryover balances and a bill calendar.
+Monthly category limits, annual comparisons and [emergency coverage](../README.md#emergency-fund) are available in [Household budgets](../README.md#set-a-household-budget). Potential extensions include optional carryover balances and a bill calendar.
 
 See the [changelog](CHANGELOG.md) for released features. Potential contributions include more statement layouts with fictional fixtures, links from a statement difference to the individual postings involved, recurring benefit periods, additional investment export adapters and broader accessibility testing.
 
