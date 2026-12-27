@@ -17,6 +17,14 @@ Start [Maal](../README.md#run-locally) and sign in. Each installation needs its 
 
 Keep the provider sign for checking, savings and investment balances. For a credit card, Maal subtracts **positive debt owed** from net worth. If an ordinary amount owed appears negative at the provider, choose **Reverse negative card debt to positive debt owed**. Do not infer the convention from an overpaid card. The sign control changes the balance only. Transaction amounts retain their bank signs.
 
+## Automatic card payments
+
+Map the account as a **credit card**. On import, Maal recognizes a posted positive credit when its full description combines “Autopay” or “Automatic payment” with “received” or a thank-you acknowledgement. For example, **Autopay received** becomes **Transfers**. This works with SimpleFIN and file imports, even when optional AI review is off. Active saved rules take priority.
+
+The purchase still counts as spending. The payment credit adds no income. The rule leaves debits, generic “Payment” labels and reversals alone. A bank correction to the amount or date reopens review.
+
+Check the corresponding checking-account withdrawal under **Transactions → Transfers & duplicates**. Classifying the credit alone does not prove which withdrawal funded it. If your issuer uses a different description, review it in **Transactions**. You can assign a category to a group under **By merchant**.
+
 ## What happens next
 
 - Maal asks for the last 45 days of posted transactions and the balances returned by the feed. Pending transactions are excluded. The provider may supply less history. Use **Import files** for older records and verify overlap in the preview.

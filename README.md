@@ -1,14 +1,26 @@
 # Wealth Management - Maal
 
-Maal is a self-hosted personal finance app for tracking spending, net worth and investments in one place. Start with an empty ledger, connect a bank through **SimpleFIN Bridge**, or import your own files. The app runs on your computer with one owner login and encrypted storage. No hosted Maal account is required.
+Maal is a self-hosted household finance app. Bring bank activity, statements and investment records into one ledger. See where your money went, compare spending with your monthly budget and check how long your cash would cover essential bills after paying off your cards.
 
-[Connect a bank](docs/SIMPLEFIN.md) · [Backups and hosting](docs/SETUP.md) · [Investment imports](docs/INVESTMENTS.md) · [Changelog](docs/CHANGELOG.md)
+Run Maal on your computer with one owner login and encrypted storage. Start with an empty workspace and [try a small CSV](examples/activity.csv), or connect your own **SimpleFIN Bridge** account for read-only bank sync. Manual imports work without a subscription.
+
+[Get started](#run-locally) · [Upgrade](#upgrading) · [Connect a bank](docs/SIMPLEFIN.md) · [Backups and hosting](docs/SETUP.md) · [Investment imports](docs/INVESTMENTS.md) · [Changelog](docs/CHANGELOG.md)
 
 ![Transaction list with fictional merchants and amounts hidden](docs/screenshots/activity.jpg)
 
+## How Maal keeps spending accurate
+
+A card purchase, a card payment and a second copy of the purchase in a statement can all appear in the same month. Maal keeps the original records separate from the decisions you make about them.
+
+- **Count the purchase once.** Import previews and bank sync check for overlaps. You can keep legitimate repeats, even when the dates and amounts match.
+- **Separate payments from spending.** Maal now recognizes [common automatic payment credits](docs/SIMPLEFIN.md#automatic-card-payments) on credit cards as transfers. Check the withdrawal from your bank under **Transactions → Transfers & duplicates**.
+- **Trace a total.** Open a monthly spending amount to inspect the underlying activity. Review statement differences in **Reports → Review tools**.
+
+The app uses Python, Flask and a browser interface. [Architecture](docs/ARCHITECTURE.md) explains the single-writer ledger and import flow. The [roadmap](docs/ROADMAP.md) lists ways to extend it.
+
 ## Run locally
 
-Use Git and Python 3.13. Open a terminal in a folder where you keep code. **Already cloned the earlier demo?** Skip to [Upgrading](#upgrading).
+Use Git and Python 3.13. Open a terminal in a folder where you keep code. **Already have a clone?** Skip to [Upgrading](#upgrading).
 
 ```sh
 git clone https://github.com/babarkkhan/Wealth-Management-Maal.git
@@ -41,11 +53,11 @@ Press Ctrl+C to stop. Repeat just the `run.py` command to restart. Bank sync run
 
 ## Upgrading
 
-Stop the old process, back up any saved workspace, then run `git pull --ff-only origin main` in your existing clone on `main`. Run the installation commands for your OS above, skipping the first line if you already have a working virtual environment. Reload the browser after restarting. The old in-memory demo had no persistent ledger to migrate.
+Stop Maal and [back up the workspace](docs/SETUP.md#backups). From your existing clone on `main`, run `git pull --ff-only origin main`. Repeat the installation and launch commands for your OS above, skipping virtual environment creation if you already have one. Reload the browser. Existing transactions keep their classifications. New card payment detection applies on import.
 
 ## What you can do
 
-- **Track accounts.** Link bank feeds, set account types and owners, hide an account from totals while keeping it synced, and check for missing history.
+- **Track accounts.** Link bank feeds, set account types and owners, and hide an account from totals while keeping it synced.
 - **Reconcile records.** Combine posted activity with CSV, Excel and supported text PDF statements. Review duplicate candidates, transfers and refunds. Build recurring category rules.
 - **Track shared bills.** Use Home / Shared expense repayments when you repay someone for your share. Use Expense reimbursements for money you receive. Count each purchase once.
 - **Estimate federal tax.** [Tax planning](docs/TAX_PLANNING.md) covers a 2026 joint scenario, IRA contributions, foreign exclusions and assumption review.
@@ -66,7 +78,7 @@ Household actuals exclude hidden accounts, pending entries, transfers, investmen
 
 ### Emergency fund
 
-On **Home** in the Household view, look below net worth for months of coverage after credit card payments. This uses current balances even when you select a historical period. Select the figure to open the budget. **Hide amounts** masks the number.
+On **Overview** in the Household view, look below net worth for months of coverage after credit card payments. This uses current balances even when you select a historical period. Select the figure to open the budget. **Hide amounts** masks the number.
 
 In **Monthly budget → Household**, open **Edit essentials**. Choose the bills you would keep paying during a loss of income. Each checked category follows its monthly budget unless you enter a separate emergency amount. Preview the impact before saving. The regular budget stays unchanged.
 

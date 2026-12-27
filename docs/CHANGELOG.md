@@ -1,5 +1,10 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-27 - Automatic card payments
+
+- Recognize common posted autopayment credits as transfers during bank sync and file imports. Existing classifications stay unchanged.
+- [Check card mapping and matching](SIMPLEFIN.md#automatic-card-payments) to keep the payment out of income and avoid counting the purchase twice.
+
 ## 2026-12-27 - Simpler daily views
 
 - Edit a single payday estimate on Home or Reports and restore the recurring amount at any time. The ledger stays unchanged.
@@ -58,14 +63,14 @@
 - Record competing observations for the same account and date. Statements, closing values, position snapshots and feed estimates retain their own records. The dashboard selects one and flags large discrepancies.
 - The history chart and table use dates shared by visible accounts. Change is measured against the previous comparable observation.
 - The lot calculator is now an extension for applications that supply holdings. The starter has no preloaded positions.
-- [Read the design decisions](ARCHITECTURE.md) and [try an example](../README.md#try-it).
+- [Read the design decisions](ARCHITECTURE.md) and [try an example](../examples/activity.csv).
 
 ## 2026-12-25 · Chart and lot examples
 
 - Explore two years of fictional account balances in a chart or a daily table. Choose a range, inspect a date and compare the latest day with the whole period. The browser remembers your view.
 - Compare two purchase lots in Investing. Change the share count to preview proceeds and a gain or loss at a fixed example price. The demo cannot trade or calculate tax.
 - Hidden accounts drop out of both history and lot selection. Missing balances leave the history unavailable so gaps cannot appear as losses.
-- See [desktop and phone previews](../README.md#screenshots) with amounts hidden. The repository now uses the name **Wealth Management - Maal**.
+- See [desktop and phone previews](../README.md) with amounts hidden. The repository now uses the name **Wealth Management - Maal**.
 
 ## Earlier in December 2026
 
@@ -77,4 +82,4 @@
 - Remember the amount-visibility preference and reduce repetitive interface text.
 - Extend API and browser-script tests; run them on Windows and Linux in CI.
 
-This release is a provider-neutral demonstration with fictional records. It does not include a production database, bank credentials or adapters, login/authentication implementations, deployment configuration, personal transaction rules, or any private application's Git history. CSV is the only implemented import format; PDF/Excel parsing, reconciliation, persistent rules and live sync remain extension work.
+The original demo used fictional records and CSV imports only. The [current setup](../README.md#run-locally) includes persistent storage, owner login, additional import formats and optional read-only sync.

@@ -13,6 +13,25 @@ def sign(tx):
     return 'outflow' if Decimal(tx['amount']) < 0 else 'inflow'
 
 
+# Some feeds shorten a thank-you acknowledgement. Match the whole label so
+# purchase descriptions and reversal suffixes cannot trigger a transfer.
+CARD_AUTOPAY = re.compile(
+    r'(?:automatic payment|autopay)(?: | ?[-–—:] ?)(?:received|thank(?: you)?)'
+)
+
+
+def card_payment_credit(data, tx, description):
+    if not CARD_AUTOPAY.fullmatch(description):
+        return False
+    if tx.get('status') != 'posted' or Decimal(tx['amount']) <= 0:
+        return False
+    if any(tx.get(flag) for flag in ('reviewed', 'classification_source', 'classification_issue',
+                                     'possible_duplicate', 'brokerage', 'ai_decision')):
+        return False
+    card = m.account(data, tx['account_id'])
+    return card.get('type') == 'liability' and card.get('bank_type') == 'credit'
+
+
 def apply(data, tx):
     if tx['kind'] != 'unresolved' or tx.get('source_changed'):
         return tx
@@ -31,6 +50,9 @@ def apply(data, tx):
         tx.update(kind=checked['kind'], category=checked['category'], classification_source='Your saved rule', reviewed=True)
     elif len(classifications) > 1:
         tx['classification_issue'] = 'Conflicting saved rules'
+    elif card_payment_credit(data, tx, description):
+        tx.update(kind='transfer', category='Transfers', reviewed=True,
+                  classification_source='Automatic card payment')
     elif sign(tx) == 'inflow' and re.match(r'^(interest paid|interest credit|credit interest)(\b|$)', description):
         tx.update(kind='income', category='Other income', classification_source='Bank interest label', reviewed=True)
     elif not data.get('_ai', {}).get('enabled') and sign(tx) == 'outflow' and re.fullmatch(r'(monthly service fee|overdraft fee|wire transfer fee|maintenance fee)', description):
