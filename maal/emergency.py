@@ -43,13 +43,19 @@ def _balances(data, today):
 
 def _limits(data, month, today):
     # Reuse the planner's recurrence, FX and override rules without reading activity.
-    source = {**data, 'transactions': [], 'rates': [r for r in data['rates'] if r['date'] <= today]}
+    # Keep granular essentials even when the household has one spending pool.
+    source = {**data, 'transactions': [], 'flex_plans': {}, 'rates': [r for r in data['rates'] if r['date'] <= today]}
     start = month + '-01'
     end = month + '-' + str(monthrange(int(month[:4]), int(month[5:]))[1])
     plan = planning.report(source, start, end, 'USD', 'household')
     missing = set(plan['missing_conversions'])
     unknown = {r['category'] for r in plan['plan_rows'] if r['id'] in missing and r['kind'] == 'budget'}
-    return {r['category']: r['budget'] for r in plan['comparisons'] if r['category'] not in unknown}
+    limits={r['category']: r['budget'] for r in plan['comparisons'] if r['category'] not in unknown}
+    simple=data.get('flex_plans',{}).get(month[:4],{}).get('months',{}).get(month)
+    if simple:
+        limits['Education']=simple['education']
+        limits['Family support']=m.fmt(Decimal(simple['support'])+Decimal(simple['allowance']))
+    return limits
 
 
 def report(data, today=None, preview=None):
@@ -69,7 +75,11 @@ def report(data, today=None, preview=None):
     total = sum(amounts) if amounts else None
     cards = sum((max(Decimal(0), Decimal(r['amount'])) for r in balances
                  if r['card'] and r['amount'] is not None), Decimal(0))
-    available = None if total is None else max(Decimal(0), total - Decimal(config['reserved']))
+    from . import flex
+    active = data.get('flex_plans',{}).get(today[:4],{})
+    funds = flex.report(data,today[:4],today) if active.get('reserve') else None
+    earmarked = Decimal(funds['reserved']) if funds else Decimal(0)
+    available = None if total is None else max(Decimal(0), total - Decimal(config['reserved']) - earmarked)
     goal = monthly * config['target'] if monthly else None
     after_cards = None if available is None or any(r['card'] and r['amount'] is None for r in balances) else max(Decimal(0), available - cards)
 
@@ -81,4 +91,5 @@ def report(data, today=None, preview=None):
                 cards=m.fmt(cards), monthly=m.fmt(monthly), months=months(available),
                 after_cards=months(after_cards), goal=m.fmt(goal),
                 difference=m.fmt(available - goal) if goal and available is not None else None,
-                partial=any(r['amount'] is None or r['stale'] for r in balances))
+                earmarked=m.fmt(earmarked), partial=any(r['amount'] is None or r['stale'] for r in balances)
+                or bool(funds and any(r['partial'] for r in funds['months'].values())))

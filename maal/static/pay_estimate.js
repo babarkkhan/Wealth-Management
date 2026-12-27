@@ -13,7 +13,7 @@ function payCycleStart(plan,cutoff){
  };
  return payday(0)<=cutoff?payday(0):payday(-1);
 }
-function payCents(plan,key){return Math.round(Number(plan.pay_months?.[key]??plan.amount)*100);}
+function payCents(plan,key){return Math.round(Number(plan.pay_months?.[key]??plan.year_pay?.[key]??plan.amount)*100);}
 function payView(t,today=localDate()){
  const posted={income:t.income,cash_flow:t.cash_flow,monthly:t.monthly||[],estimate:0};
  const cutoff=t.end<today?t.end:today;
@@ -45,7 +45,7 @@ function payView(t,today=localDate()){
          monthly:[...months.values()].sort((a,b)=>a.month.localeCompare(b.month))};
 }
 function payEditor(plan,start){
- const key=start.slice(0,7),custom=plan.pay_months?.[key],amount=custom??plan.amount;
+ const key=start.slice(0,7),custom=plan.pay_months?.[key],amount=custom??plan.year_pay?.[key]??plan.amount;
  return `<details class="pay-edit"><summary title="Edit this pay cycle"><strong>${cash(amount)}</strong> Edit</summary>
  <form data-pay-month="${key}" data-pay-id="${esc(plan.id)}">
  <label>Pay for ${wealthDate(start,true)} (USD)<input class="private-input" name="amount" type="number" inputmode="decimal" min="0" step="0.01" required value="${esc(amount)}"></label>

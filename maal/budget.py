@@ -92,6 +92,8 @@ def annual(data, month, scope, today=None):
                 rows.append(dict(category=c, budget=r['budget'], actual=r['actual'] if active else None,
                                  remaining=r['remaining'] if active else None, custom=c in overrides))
         totals = _compare(rows)
+        if scope == 'household' and year in data.get('flex_plans', {}):
+            totals['budget'] = report['plan']['spending']
         if active:
             totals['actual'] = totals['actual'] or '0.00'
             if totals['budget'] is not None:

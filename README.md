@@ -67,6 +67,25 @@ Stop Maal and [back up the workspace](docs/SETUP.md#backups). From your existing
 
 ## Set a household budget
 
+### One everyday spending limit
+
+1. In **Monthly budget → Household**, pick a month in the year you want to plan. Choose **Use simple budget**. Start with monthly take-home income, an everyday spending limit and the retirement amount you will save from take-home pay. Leave out contributions already deducted from your paycheck.
+2. Set commitments and monthly contributions for education, travel and other annual bills. Check the monthly remainder before saving. The first save covers all twelve months and replaces earlier household targets for that year. Existing records and reporting categories stay intact.
+3. Use **Edit plan** to change just one month, the selected month through December or the full year. Only edited amounts change. For example, increasing travel by $100 a month from July adds $600 to the year's travel target. A single eligible recurring pay plan covering the year links automatically. You can still adjust one payday from Overview.
+4. Open **Balances & dates** to enter January opening balances, the monthly funding day and the next bill per fund. Maal checks how much you could have by the due date. Positive planned fund balances can be excluded from emergency cash if you hold that money in liquid accounts. Avoid also counting it in your manual reserve. No funds are transferred.
+
+**Everyday money left** deducts posted spending and pending charges. Personal shopping and care share the everyday limit. Flights and accommodation draw from Travel. Insurance, giving, taxes and fees use Other annual bills. Merchant refunds reduce the matching cost. Outgoing shared purchases count toward spending. Business costs and general reimbursements stay separate. Use Reports for the original categories.
+
+You can designate an allowance account for the year. Its personal purchases count against that allowance once. Own-account transfers and card payments remain outside spending.
+
+![Simple household budget in a temporary workspace with amounts hidden](docs/screenshots/simple-budget.jpg)
+
+[See the phone layout](docs/screenshots/simple-phone.jpg)
+
+### Detailed category limits
+
+For years without a simple plan, you can set separate category limits.
+
 1. Open **Monthly budget**, choose **Household** and select the starting month. Use **Edit limits** to enter monthly USD amounts. The workspace starts without limits.
 2. Apply the edited categories to one month, the remaining months through December, or the whole calendar year. A household limit replaces the sum of older lines for that category and month. Enter zero for no allowance or clear the field to fall back to the underlying plans. Individual reporting views keep their own plans.
 3. Choose **Compare all 12 months** to spot expensive months. Select **Year to date** for the budget through the current month, including that month's full allowance. **Full year** compares all twelve limits with spending so far. Future months have no actuals.
@@ -80,7 +99,7 @@ Household actuals exclude hidden accounts, pending entries, transfers, investmen
 
 On **Overview** in the Household view, look below net worth for months of coverage after credit card payments. This uses current balances even when you select a historical period. Select the figure to open the budget. **Hide amounts** masks the number.
 
-In **Monthly budget → Household**, open **Edit essentials**. Choose the bills you would keep paying during a loss of income. Each checked category follows its monthly budget unless you enter a separate emergency amount. Preview the impact before saving. The regular budget stays unchanged.
+In **Monthly budget → Household**, expand **Emergency fund** and open **Edit essentials**. Choose the bills you would keep paying during a loss of income. A simple plan supplies education and family support including the allowance. Other essentials use existing category limits or your custom emergency amounts. Preview the impact before saving. The regular budget stays unchanged.
 
 Leave the reference month blank to use the current or next saved household plan. Select a month to pin a different scenario. Set a month target and subtract cash already committed to other bills. Expand **Balances** to check the sources and dates.
 

@@ -3,13 +3,13 @@
 ## Available today
 
 - [Read-only bank sync](SIMPLEFIN.md), manual statement imports, repeat detection and [automatic card payment recognition](SIMPLEFIN.md#automatic-card-payments).
-- [Household budgets](../README.md#set-a-household-budget), monthly and annual comparisons, pay estimates and [emergency coverage](../README.md#emergency-fund).
+- [Household budgets](../README.md#set-a-household-budget) with one everyday limit or detailed category limits, annual funds, pay estimates and [emergency coverage](../README.md#emergency-fund).
 - Net worth history, [investment lot imports](INVESTMENTS.md) and [tax planning](TAX_PLANNING.md).
 
 ## Ideas for contributors
 
 - Add tests for more card payment labels, including similar-looking reversals that should stay in review.
-- Explore optional budget carryovers and a bill calendar.
+- Explore carrying unused everyday money into next month and scheduling multiple bills per fund.
 
 See the [changelog](CHANGELOG.md) for released features. Potential contributions include more statement layouts with fictional fixtures, links from a statement difference to the individual postings involved, recurring benefit periods, additional investment export adapters and broader accessibility testing.
 

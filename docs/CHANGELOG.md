@@ -1,5 +1,11 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-27 - A simpler household budget
+
+- Set one everyday limit and keep detailed categories for reporting. See how posted purchases, pending charges and refunds affect what's left.
+- [Edit income, travel and retirement](../README.md#set-a-household-budget) for a month, the rest of the year or all twelve months. Preview the impact before saving.
+- Track planned balances for education, travel and other annual bills. Check the next bill against its due date and optionally exclude earmarked cash from emergency coverage.
+
 ## 2026-12-27 - Automatic card payments
 
 - Recognize common posted autopayment credits as transfers during bank sync and file imports. Existing classifications stay unchanged.

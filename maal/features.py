@@ -38,8 +38,16 @@ def register(app, vault, mutate, body):
         scope = m.choice(request.args.get('scope', 'household'), ownership.SCOPES)
         result = budget.annual(data, request.args.get('month', m.today()[:7]), scope)
         if scope == 'household':
+            from . import flex
+            result['simple'] = flex.report(data, result['year'], m.today())
             result['emergency'] = emergency.report(data)
         return jsonify(result)
+
+    @app.post('/api/planning/simple')
+    def simple_budget():
+        from . import flex
+        values=body()
+        return mutate(lambda d:flex.save(d,values))
 
     @app.post('/api/planning/emergency/preview')
     def emergency_preview():

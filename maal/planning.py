@@ -1,7 +1,7 @@
 """Plans and imported summary history never become bank ledger entries."""
 from decimal import Decimal
 from calendar import monthrange
-from . import model as m, ownership, zakat
+from . import model as m, ownership, zakat, flex
 
 KINDS = ('budget', 'planned_income', 'allocation', 'earnings', 'bonus', 'contribution', 'cash_flow', 'modeled_balance', 'reference')
 
@@ -87,7 +87,14 @@ def adjust_pay(data, record_id, values):
     due=key+'-%02d'%min(last,int(row['date'][8:]))
     if row.get('until') and due>row['until']:
         raise ValueError('This payday falls after the plan ends.')
-    if values.get('reset') is True:
+    simple=data.get('flex_plans',{}).get(key[:4])
+    if simple and simple.get('pay_id')==record_id:
+        target=simple['months'][key]
+        if values.get('reset') is True:
+            target.pop('cycle',None)
+        else:
+            target['cycle']=flex.amount(values.get('amount'))
+    elif values.get('reset') is True:
         row.get('pay_months',{}).pop(key,None)
     else:
         amount=m.money(values.get('amount'))
@@ -101,7 +108,8 @@ def plan_value(data, record, on, currency, fx_on):
     override=data.get('budget_overrides',{}).get(record['id']+':'+on[:7]) if record['kind']=='budget' else None
     if override is not None:
         return zakat.convert(data,Decimal(override['amount']),'USD',currency,fx_on)[0]
-    value=Decimal(record.get('pay_months',{}).get(on[:7],record['amount']))
+    base=record.get('year_pay',{}).get(on[:7],record['amount'])
+    value=Decimal(record.get('pay_months',{}).get(on[:7],base))
     if record.get('fx_rate') and record['currency']!=currency:
         rate=Decimal(record['fx_rate'])
         return value*rate if record['currency']=='USD' else value/rate
@@ -127,10 +135,37 @@ def adjust_month(data, record_id, values):
 
 def report(data, start, end, currency, scope):
     rows = [r for r in data.get('planning_records',[]) if ownership.includes(r,scope)]
+    # Present the linked payday with its year-specific amount, leaving the
+    # recurring record and earlier years intact. Include the prior cycle too.
+    pay_rows = {}
+    for cfg in data.get('flex_plans',{}).values():
+        if cfg.get('pay_id'):
+            pay_rows.setdefault(cfg['pay_id'],{}).update(cfg['months'])
+    for idx,row in enumerate(rows):
+        if row['id'] in pay_rows and is_pay_plan(row):
+            rates=pay_rows[row['id']]
+            custom=dict(row.get('pay_months',{}))
+            for key,values in rates.items():
+                custom.pop(key,None)
+                if 'cycle' in values:
+                    custom[key]=values['cycle']
+            rows[idx]=dict(row,year_pay={k:v['income'] for k,v in rates.items()},pay_months=custom)
     budgets = {}; issues = []; plan_issues=[]; active_ids=set()
     income=Decimal(0); fixed=Decimal(0); distributions={}; surplus=Decimal(0)
     has_income=False; has_budget=False
+    simple_spend=Decimal(0); simple_months=[]
     for on in months(start,end):
+        simple=flex.monthly(data,on[:7]) if scope=='household' and currency=='USD' else None
+        if simple:
+            totals=flex.totals(simple)
+            simple_months.append(on[:7])
+            has_income=has_budget=True
+            income+=Decimal(totals['income'])
+            fixed+=Decimal(totals['retirement'])
+            simple_spend+=Decimal(totals['spending'])
+            surplus+=Decimal(totals['left'])
+            active_ids.add(data['flex_plans'][on[:4]]['pay_id'])
+            continue
         year,month=map(int,on[:7].split('-'))
         fx_on=min(end,f'{on[:7]}-{monthrange(year,month)[1]:02}')
         monthly_income=Decimal(0); monthly_spend=Decimal(0); monthly_fixed=Decimal(0); percentage_rows=[]
@@ -179,9 +214,9 @@ def report(data, start, end, currency, scope):
     return dict(rows=rows, comparisons=[dict(category=c,budget=m.fmt(budgets.get(c)),actual=m.fmt(actual.get(c,Decimal(0))),
                 remaining=m.fmt(budgets[c]-actual.get(c,Decimal(0))) if c in budgets else None) for c in sorted(budgets.keys()|actual.keys())],
                 missing_conversions=issues, budget_period='Whole monthly budgets; actuals use the selected dates',
-                plan_rows=[r for r in rows if r['id'] in active_ids],
+                simple_months=simple_months, plan_rows=[r for r in rows if r['id'] in active_ids],
                 plan=dict(income=m.fmt(income) if has_income and not plan_issues else None,
-                    spending=m.fmt(sum(budgets.values())) if has_budget and not plan_issues else None,
+                    spending=m.fmt(simple_spend+sum(budgets.values())) if has_budget and not plan_issues else None,
                     fixed_allocations=m.fmt(fixed) if not plan_issues else None,
                     surplus=m.fmt(surplus) if has_income and has_budget and not plan_issues else None,
                     distributions={i:m.fmt(v) if has_income and has_budget and not plan_issues else None for i,v in distributions.items()},issues=plan_issues))

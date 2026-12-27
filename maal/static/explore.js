@@ -86,6 +86,7 @@ function exploreActivity(){
 }
 function explorePlanning(){
  const p=totals.planning||{comparisons:[]};
+ if(p.simple_months?.length)return '';
  return explorePanel('budgets','Your spending plan',p.comparisons.filter(r=>r.budget!==null&&r.budget!==undefined).map(r=>({key:r.category,label:r.category,value:r.budget,entries:[{label:'Planned',value:r.budget},{label:'Actual spending',value:p.missing_conversions?.length?null:r.actual,note:p.missing_conversions?.length?'Some amounts are unavailable':''},{label:'Remaining',value:p.missing_conversions?.length?null:r.remaining}]})),totals.currency,p.missing_conversions?.length?'Incomplete valuation':'');
 }
 function exploreZakat(){
