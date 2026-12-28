@@ -52,6 +52,51 @@ def test_cycle_override_never_replaces_the_salary_split():
     assert plan_lines.layout(d,'2027')['lines']['2027-01']['salary']==4000
 
 
+def test_compact_plan_keeps_older_totals_and_renames_children():
+    d=base()
+    setup_plan(d)
+    cfg=d['flex_plans']['2027']
+    jan=cfg['months']['2027-01']
+    jan['lines']=plan_lines.source_lines(jan,{},5)
+    row=jan['lines']
+    row['shopping']=24
+    row['household']-=24
+    before=deepcopy(d)
+    layout=plan_lines.layout(d,'2027')
+    assert d==before
+    assert layout['lines']['2027-01']['household']==row['household']+24
+    assert not set(layout['lines']['2027-01']).intersection({'shopping','shared','misc','fees'})
+    assert plan_lines.detail(dict(category='Personal care',kind='expense',description='Haircut',account_id='usd'),
+                             'other',cfg)[0]=='care'
+    flex.save(d,dict(month='2027-01',span='year',labels={'allowance':'Monthly allowance','child1':'Alex & Jo'},
+                     lines=layout['lines']))
+    again=plan_lines.layout(d,'2027')
+    assert again['lines']==layout['lines']
+    assert dict(again['groups'][6][2])['child1']=='Alex & Jo'
+    assert dict(again['groups'][7][2])['allowance']=='Monthly allowance'
+    assert again['groups'][3][1]=='Housing'
+    assert dict(again['groups'][7][2])['care']=='Personal & lifestyle'
+    assert 'shopping' not in jan['lines']
+    assert all(jan[k]==before['flex_plans']['2027']['months']['2027-01'][k] for k in flex.FIELDS)
+    assert cfg['bills']==before['flex_plans']['2027']['bills']
+
+
+def test_names_are_year_scoped_and_settings_keep_monthly_amounts():
+    d=base()
+    setup_plan(d)
+    cfg=d['flex_plans']['2027']
+    months=deepcopy(cfg['months'])
+    for invalid in [{'child1':'Child 2'},{'child9':'Name'},{'child1':'x'*41},{'household':'X'}]:
+        with pytest.raises(ValueError):
+            flex.save(d,dict(month='2027-01',span='year',amounts={},labels=invalid))
+    flex.save(d,dict(month='2027-01',span='year',amounts={},labels={'child1':'First'}))
+    flex.save(d,dict(month='2027-01',span='year',amounts={},labels={'allowance':'Partner'},payday=15))
+    assert cfg['months']==months and cfg['labels']=={'child1':'First','allowance':'Partner'}
+    assert dict(plan_lines.layout(d,'2026')['groups'][6][2])['child1']=='Child 1'
+    flex.save(d,dict(month='2027-01',span='year',amounts={},labels={'child1':''}))
+    assert cfg['labels']=={'allowance':'Partner'}
+
+
 def test_group_activity_preserves_categories_and_counts_once():
     d=base()
     setup_plan(d)

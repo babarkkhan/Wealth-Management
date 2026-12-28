@@ -44,8 +44,8 @@ def test_parent_fallback_refunds_and_allowance():
         ('Utilities & communications','Wireless provider','bills','communications'),
         ('Utilities & communications','Power company','bills','utilities'),
         ('Utilities & communications','Unclear merchant','bills',None),
-        ('Personal shopping','Store','other','shopping'),
-        ('Shared expense repayments','Payment','other','shared'),
+        ('Personal shopping','Store','other','household'),
+        ('Shared expense repayments','Payment','other',None),
         ('Gifts/Charity','Florist','savings',None),
         ('Flights','Airline','savings','travel'),
         ('Accommodation','Hotel','savings','travel'),
@@ -63,7 +63,7 @@ def test_parent_fallback_refunds_and_allowance():
         assert r['detail'][t['id']]['line']==line
     refund,allowance,pending,unknown=d['transactions'][-4:]
     assert r['detail'][refund['id']]['amount']=='-7.12'
-    assert r['detail'][refund['id']]['line']=='shopping'
+    assert r['detail'][refund['id']]['line']=='household'
     assert r['detail'][allowance['id']]['line']=='allowance'
     assert r['unknown']==1 and unknown['id'] not in r['detail']
     assert pending['id'] not in r['detail'] and r['pending']['everyday']=='9.00'

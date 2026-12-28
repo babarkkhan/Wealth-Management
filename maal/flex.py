@@ -40,9 +40,10 @@ def save(data, values):
                            payday=1, account=None, pay_id=pay[0]['id'] if len(pay)==1 else None)
     plan = plans[year]
     if detailed:
-        plan_lines.apply(plan, values, key, span)
+        plan_lines.apply(plan, values, key, span,data.get('household_limits',{}))
     elif changes and any('lines' in row for row in plan['months'].values()):
         raise ValueError('Refresh Maal to edit this itemized plan.')
+    plan_lines.set_labels(plan,values)
     for month in keys:
         if span == 'month' and month != key or span == 'forward' and month < key:
             continue

@@ -273,6 +273,7 @@ function settingsView(){
  <div class="settings-row"><span>Automatic transfers · ${automatic?'On':'Off'}</span><button class="link-button" data-action="ws-automatic" data-id="">${automatic?'Pause pairing':'Enable pairing'}</button></div></div></section>
  ${typeof metalsPanel==='function'?metalsPanel():''}
  ${typeof transactionTimeSettings==='function'?transactionTimeSettings():''}
+ ${typeof budgetPreferences==='function'?budgetPreferences():''}
  ${typeof aiPanel==='function'?aiPanel():''}
  <section class="card"><div class="card-head"><h2>Export & backup</h2></div><div class="card-body">
  <a class="secondary" href="/api/export?scope=${reportScope}">Export transactions (CSV)</a>

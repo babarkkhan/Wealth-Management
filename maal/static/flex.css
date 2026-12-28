@@ -107,7 +107,7 @@ body[data-view=budget] #open-import{display:none!important}
 .sf-prefs label:first-child{flex:1;max-width:215px}
 .sf-prefs label:last-child{width:110px}
 #simple-editor>.help{margin:10px 0 14px}
-#simple-editor .form-actions{padding-bottom:8px}
+:is(#simple-editor,#sf-settings) .form-actions{bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom))}
 .sf-prefs select{margin:0;font-size:14px;padding:8px 24px 8px 10px;max-width:100%;width:auto}
 .sf-gridrow{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:12px;align-items:center;font-size:14px;min-height:48px;line-height:1.25}
 .sf-gridrow>:first-child{min-width:0;overflow-wrap:anywhere}
@@ -126,6 +126,15 @@ body[data-view=budget] #open-import{display:none!important}
 #sf-grid .sf-child{background:#f6f9f8;min-height:45px;color:#49625b}
 #sf-grid .sf-child>span{padding-left:28px}
 #sf-grid .sf-child input{font-size:14px}
+#sf-grid .sf-child input.sf-child-name{font-weight:550;color:#125e50;border-color:#c3ded6;text-align:left}
+#sf-settings details{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+#sf-settings summary{font-weight:600;cursor:pointer}
+#sf-settings details[open] summary{margin-bottom:12px}
+#sf-settings h3{margin:14px 0 0;font-size:15px}
+#sf-settings .sf-edit label{min-width:0}
+#sf-settings .sf-edit :is(input,select){width:100%;min-width:0}
+#sf-settings .inline-check{margin-top:14px}
+@media(max-width:520px){#sf-settings .sf-edit{grid-template-columns:minmax(0,1fr)}}
 #sf-grid .sf-child-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:5px 0;font-size:13px}
 #sf-grid .sf-child-tools button{color:#08735c}
 #sf-grid .sf-child-tools small{color:var(--muted)}

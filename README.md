@@ -67,14 +67,14 @@ Stop Maal and [back up the workspace](docs/SETUP.md#backups). From your existing
 
 ## Set a household budget
 
-### One everyday spending limit
+### Monthly spending limit
 
 1. In **Monthly budget → Household**, pick a month and choose **Use simple budget** or **Edit plan**. Start with **Total Income** available to the household. Keep amounts already deducted from pay out of your savings target. The first save covers all twelve months and replaces earlier household targets for that year. Existing records and reporting categories stay intact.
-2. Enter whole dollars in either **Monthly** or **Annual**. Hide a column if you prefer. Changing a group distributes its total in proportion to its current lines. Expand a group to edit individual amounts. **Education** starts with five equal shares. Adding or removing a child adjusts the split across the year and preserves each monthly total.
+2. Enter whole dollars in either **Monthly** or **Annual**. Hide a column if you prefer. Changing a group distributes its total in proportion to its current lines. Expand a group to edit individual amounts. **Education** starts with five equal shares. Type over a child’s label to rename it for the year. Adding or removing a child adjusts the split across the year and preserves each monthly total.
 3. Apply edits to one month, through December or to the full year. Annual always means the full calendar year. Maal keeps months outside your selection fixed, then divides the rest over the selected months. Earlier months in that range get any remaining whole dollars. A single eligible recurring pay plan covering the year links automatically. You can still adjust one payday from Overview.
-4. Open **Balances & dates** to enter January opening balances, the monthly funding day and the next bill per fund. Maal checks how much you could have by the due date. Positive planned fund balances can be excluded from emergency cash if you hold that money in liquid accounts. Avoid also counting it in your manual reserve. No funds are transferred.
+4. For optional setup, open [**Settings → Preferences → Budget settings → Manage**](docs/screenshots/budget-settings.jpg) for the year. You can name an allowance, select its account or expand **Opening balances & bill dates**. Enter a January balance, monthly funding day and next bill to see how much you could have by its due date. If you exclude these funds from emergency cash, keep them out of your manual reserve to avoid counting them twice. No funds are transferred.
 
-**Everyday money left** deducts posted spending and pending charges. It combines food, local transportation, memberships and everyday personal and household costs. Merchant refunds reduce the matching cost. Outgoing shared purchases count toward spending. Business costs and general reimbursements stay separate.
+**Monthly spending limit** covers flexible costs such as food, local transportation, memberships and household purchases. Select **What’s included?** in a future month to compare the limit with all planned spending. In the current month, **Left this month** deducts posted spending and pending charges. Merchant refunds reduce the matching cost. Business costs and general reimbursements stay separate.
 
 Select a group name or **Posted** amount to see its breakdown. Select a subcategory to filter the transactions, then select **Total** to see them all again. Select a **Planned** amount to edit it.
 
@@ -83,11 +83,11 @@ Select a group name or **Posted** amount to see its breakdown. Select a subcateg
 | Total Income | Salary and other income. Posted income excludes estimates. |
 | Savings | IRA, emergency and other savings targets plus Vacation and Charity. Posted activity shows flights, hotels and giving. Savings transfers stay excluded. |
 | Bills | Utilities, communications, memberships and insurance. |
-| Accommodations | Housing costs. Hotel stays use Vacation. |
+| Housing | Rent and other housing costs. Hotel stays use Vacation. |
 | Food and Groceries | Groceries, dining and coffee. |
 | Transportation | Car and fuel targets. Actuals include transit and taxis. |
 | Education | Per-child targets and a household total for posted costs. |
-| Other | Family support, personal spending, household purchases and remaining costs. |
+| Other | Household purchases includes personal shopping. Personal & lifestyle covers haircuts, salons and spas. Shared expense repayments, taxes, fees and miscellaneous expenses count in the group without separate targets. |
 
 ### Review actuals by subcategory
 
@@ -97,7 +97,7 @@ Use the period menu inside a group to review a full year. For years without a si
 
 [Desktop breakdown](docs/screenshots/posted-groups.jpg) · [Phone breakdown](docs/screenshots/posted-groups-phone.jpg)
 
-The annual fund cards track education, vacation and other annual bills (insurance, giving, taxes and fees) across months. They reuse amounts in the plan without charging them twice.
+The annual fund cards track **Education**, **Vacation** and **Insurance & giving** across months. The last card also tracks posted taxes and fees. The cards reuse amounts in the plan without charging them twice.
 
 You can designate an allowance account for the year. Its personal purchases count against that allowance once. Own-account transfers and card payments remain outside spending.
 

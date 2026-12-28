@@ -7,11 +7,12 @@ vm.runInNewContext(source,context);
 const layout = {groups:[
  ['income','Total Income',[['salary','Salary'],['other_income','Other']]],
  ['savings','Savings',[['travel','Vacation'],['ira','IRA']]],
- ['education','Education',Array.from({length:5},(_,i)=>['child'+(i+1),'Child '+(i+1)])]
+ ['education','Education',Array.from({length:5},(_,i)=>['child'+(i+1),i?'Child '+(i+1):'Alex'])]
 ],lines:{}};
 const edits=[{id:'income',value:4000},{id:'travel',value:1201,annual:true},
  {id:'education',value:290},{children:6},{children:5},{id:'education',value:500}];
 const plan=context.planDraft(layout,'2027-01','year',edits);
+assert.equal(plan.groups[2][2][0][1],'Alex');
 assert.equal(plan.annual.salary,48000);
 assert.equal(plan.annual.travel,1201);
 assert.equal(plan.rows['2027-01'].travel,101);

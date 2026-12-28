@@ -1,5 +1,5 @@
 'use strict';
-const simpleFields={education:'Education',travel:'Vacation',annual:'Other annual bills'};
+const simpleFields={education:'Education',travel:'Vacation',annual:'Insurance & giving'};
 const simpleFunds=['education','travel','annual'];
 const simpleIcons={
  education:'M2 9l10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7',
@@ -96,7 +96,7 @@ function planActivity(id,period=budgetMonth){
     <option value="">Group only</option>${d.choices.map(k=>`<option value="${k}" ${d.line===k?'selected':''}>${esc(names.get(k))}</option>`).join('')}</select>`:'';
    return `<article><button data-posting="${esc(t.id)}"><strong>${esc(t.description)}</strong>
    <b class="${Number(t.amount)<0?'sf-outflow':''}">${planTransactionMoney(t)}</b>
-   <small>${esc(t.date)} · ${esc(t.category)}${!options&&d.line&&names.get(d.line)!==t.category?' → '+esc(names.get(d.line)):''}</small></button>${options}</article>`;
+   <small>${esc(t.date)} · ${esc(!options&&d.line?names.get(d.line):t.category)}</small></button>${options}</article>`;
   }).join('')||'<p class="subtle">No posted transactions for this selection.</p>'}
   ${matches.length>limit?'<button class="secondary" data-show-more>Show more</button>':''}</div>`;
  }
@@ -181,20 +181,20 @@ function simpleBudget(y,month){
  <button class="primary" data-simple-edit>${icon('edit')} Edit plan</button></div>
  <div class="sf-top">
  <section class="card sf-pool">
- <h2>${future?'Everyday spending limit':Number(r.left)<0?'Over everyday limit':'Everyday money left'}</h2>
+ <h2>${future?'Monthly spending limit':Number(r.left)<0?'Over monthly limit':'Left this month'}</h2>
  <button class="sf-value" data-simple-activity="everyday">${budgetMoney(Math.abs(Number(r.left)))} ${icon('arrow')}</button>
  <div class="sf-meter">${future?'':budgetMeter({budget:a.everyday,actual:posted+pending})}</div>
- <div class="sf-stats">${(future?[['Weekly pace',Number(a.everyday)*12/52],['Year limit',s.annual.everyday]]:[['Spent',posted],['Pending',pending],['Limit',a.everyday]]).map(([name,v])=>`<div><span>${name}</span><b>${budgetMoney(v)}</b></div>`).join('')}</div>
- <button class="link-button" data-simple-activity="everyday">${future?'What counts as everyday?':'View spending'} ${icon('arrow')}</button>
+ <div class="sf-stats">${(future?[['Weekly pace',Number(a.everyday)*12/52],['Annual limit',s.annual.everyday]]:[['Spent',posted],['Pending',pending],['Monthly limit',a.everyday]]).map(([name,v])=>`<div><span>${name}</span><b>${budgetMoney(v)}</b></div>`).join('')}</div>
+ <button class="link-button" data-simple-activity="everyday">${future?'What’s included?':'View spending'} ${icon('arrow')}</button>
  </section>
  <section class="card sf-plan">${planReview(y,month.month)}${simpleBalance(p.left)}</section></div>
  ${r.unknown||r.partial||s.account_missing?`<div class="warning">${r.partial?'Missing conversions. ':''}${s.account_missing?'Check the allowance account. ':''}${r.unknown?`<button class="link-button" data-budget-review="transactions" data-mode="review">Review unclassified activity (${r.unknown})</button>`:''}</div>`:''}
- <div class="bm-head"><h2>Annual funds</h2><button class="link-button" data-simple-edit="funds">Balances & dates</button></div>
+ <div class="bm-head"><h2>Annual funds</h2></div>
  ${next?`<div class="sf-next">Next · ${simpleFields[next[0]]} · ${wealthDate(next[1].date,true)} · ${Number(s.gaps[next[0]])>0?budgetMoney(s.gaps[next[0]])+' needed':'Covered on schedule'}</div>`:''}
  <div class="sf-funds">${simpleFunds.map(fund).join('')}</div>
  <details class="card bm-more"><summary>${y.year} at a glance</summary>
  <div class="bm-stats">${[['Total Income',s.totals.income],['Spending',s.totals.spending],['IRA & cash savings',s.totals.retirement],['Unassigned',s.totals.left]].map(([name,v])=>`<div><span>${name}</span><strong>${budgetMoney(v)}</strong></div>`).join('')}</div>
- <div class="bm-line bm-labels"><span>Everyday</span><span>Limit</span><span>Used</span><span>Left</span></div>${tabs}</details>
+ <div class="bm-line bm-labels"><span>Month</span><span>Limit</span><span>Used</span><span>Left</span></div>${tabs}</details>
  <details class="card bm-more sf-emergency" ${showEmergency?'open':''}><summary>Emergency fund</summary>${fundCard(y.emergency)}</details></div>`;
 }
 function simpleActivity(key){
@@ -202,7 +202,7 @@ function simpleActivity(key){
  const ids=new Set(Object.entries(s.months).filter(([k])=>annual?k<=budgetMonth:k===budgetMonth).flatMap(([,r])=>r.entries[key]||[]));
  const txs=state.transactions.filter(t=>ids.has(t.id)).sort((a,b)=>b.date.localeCompare(a.date));
  const notes={
-  everyday:'Food, household purchases, personal shopping and care, local transport, memberships, healthcare, fitness, leisure and shared purchases. Merchant refunds reduce spending. General reimbursements stay separate.',
+  everyday:'This monthly limit covers flexible spending, including food, transport, memberships, household purchases, healthcare and personal expenses. Fixed commitments and annual funds are separate.',
   travel:'Flights and accommodation share one fund. Local transport stays in everyday spending.',
   education:'Education payments use the school fund.',
   annual:'Insurance, giving, taxes and bank fees share one fund.',
@@ -210,7 +210,8 @@ function simpleActivity(key){
   allowance:'Transfers between your accounts are excluded. Purchases from the designated allowance account count here once.',
   home:'Housing, household help and utilities.'
  };
- modal(simpleFields[key]||'Everyday spending',`<p>${notes[key]}</p><p class="help">${annual?'Year to date through ':''}${fundMonthLabel(budgetMonth)}</p>
+ modal(simpleFields[key]||'Monthly spending limit',`<p>${notes[key]}</p><p class="help">${annual?'Year to date through ':''}${fundMonthLabel(budgetMonth)}</p>
+ ${annual?'':`<div class="sf-total">Flexible spending <b>${budgetMoney(s.config.months[budgetMonth].everyday)}</b></div><div class="sf-total">All planned spending <b>${budgetMoney(mc.plan.spending)}</b></div>`}
  ${annual?`<div class="sf-total">Posted spending <b>${budgetMoney(mc.funds[key].spent)}</b></div>
  <p class="help">Planned balance includes the opening amount and contributions on each funding day, less posted costs.</p>
  <button class="link-button" data-simple-edit="${key==='annual'?'bills':key}">Edit contribution</button>`:''}
@@ -236,7 +237,7 @@ function planDraft(layout,month,span,edits){
  for(const edit of edits){
   if(edit.children){
    const before=fields('education');
-   education.splice(0,education.length,...Array.from({length:edit.children},(_,i)=>['child'+(i+1),'Child '+(i+1)]));
+   education.splice(0,education.length,...Array.from({length:edit.children},(_,i)=>education[i]||['child'+(i+1),'Child '+(i+1)]));
    for(const row of Object.values(rows)){
     const total=planSum(row,before);
     const values=before.map(k=>row[k]);
@@ -267,24 +268,28 @@ function planDraft(layout,month,span,edits){
 function planEditorGrid(f,layout,month,focus){
  const grid=f.querySelector('#sf-grid'),notice=f.querySelector('#sf-notice');
  const edits=[],expanded=new Set();
+ const labels=new Map(layout.groups.find(([k])=>k==='education')[2]);
  const span=()=>f.elements.namedItem('span')?.value||'year';
  let invalid=null,draft=planDraft(layout,month,span(),edits),typing=null;
  const primary=layout.groups.find(([k,,items])=>k===focus||items.some(([id])=>id===focus));
- if(primary&&primary[2].length>1)expanded.add(primary[0]);
+ if(primary&&(primary[2].length>1||primary[0]==='education'))expanded.add(primary[0]);
  const draw=()=>{
   const line=(id,name,parent,canOpen=false)=>{
-   const label=canOpen?'<button type="button" data-expand="'+id+'" aria-expanded="'+expanded.has(id)+'">'+icon('arrow')+name+'</button>':'<span>'+name+'</span>';
-   const input=annual=>'<label><input type="text" inputmode="numeric" autocomplete="off" class="private-input" aria-label="'+name+(annual?' annual':' monthly')+'" data-id="'+id+'" data-period="'+(annual?'annual':'month')+'" name="'+id+(annual?'_year':'')+'"></label>';
+   const child=/^child\d+$/.test(id);
+   const title=esc(child?(labels.get(id)||name):name);
+   const label=child?`<input type="text" class="sf-child-name" maxlength="40" aria-label="Rename child ${id.slice(5)}" data-child="${id}" value="${title}" placeholder="Child ${id.slice(5)}">`:
+    canOpen?'<button type="button" data-expand="'+id+'" aria-expanded="'+expanded.has(id)+'">'+icon('arrow')+title+'</button>':'<span>'+title+'</span>';
+   const input=annual=>'<label><input type="text" inputmode="numeric" autocomplete="off" class="private-input" aria-label="'+title+(annual?' annual':' monthly')+'" data-id="'+id+'" data-period="'+(annual?'annual':'month')+'" name="'+id+(annual?'_year':'')+'"></label>';
    return '<div class="sf-gridrow '+(parent?'sf-parent':'sf-child')+'">'+label+input(false)+input(true)+'</div>';
   };
   grid.innerHTML=draft.groups.map(([id,label,items])=>{
    const children=expanded.has(id)?items.map(([k,n])=>line(k,n,false)).join(''):'';
-   const tools=id==='education'&&expanded.has(id)?'<div class="sf-child-tools"><button type="button" data-count="1" '+(items.length>=30?'disabled':'')+'>+ Add child</button><button type="button" data-count="-1" '+(items.length<=1?'disabled':'')+'>− Remove last</button><small>All months · preserves the total</small></div>':'';
+   const tools=id==='education'&&expanded.has(id)?'<div class="sf-child-tools"><button type="button" data-count="1" '+(items.length>=30?'disabled':'')+'>+ Add child</button><button type="button" data-count="-1" '+(items.length<=1?'disabled':'')+'>− Remove last</button></div>':'';
    return '<section>'+line(id,label,true,items.length>1||id==='education')+children+tools+'</section>';
   }).join('');
  };
  function refreshGrid(except){
-  for(const input of grid.querySelectorAll('input')){
+  for(const input of grid.querySelectorAll('input[data-id]')){
    if(input===except)continue;
    const row=input.dataset.period==='annual'?draft.annual:draft.rows[month];
    input.value=planSum(row,draft.fields(input.dataset.id)).toLocaleString('en-US');
@@ -315,7 +320,14 @@ function planEditorGrid(f,layout,month,focus){
   calculate(input);
  }
  grid.addEventListener('focusin',e=>{if(e.target.matches('input'))e.target.select();});
- grid.addEventListener('input',e=>saveEdit(e.target));
+ grid.addEventListener('input',e=>{
+  const input=e.target,key=input.dataset.child;
+  if(!key){saveEdit(input);return;}
+  labels.set(key,input.value);
+  for(const amount of input.parentElement.querySelectorAll('[data-id]')){
+   amount.setAttribute('aria-label',(input.value.trim()||'Child '+key.slice(5))+(amount.dataset.period==='month'?' monthly':' annual'));
+  }
+ });
  grid.addEventListener('focusout',e=>{
   if(!invalid)typing=null;
   if(!notice.textContent)refreshGrid();
@@ -342,13 +354,67 @@ function planEditorGrid(f,layout,month,focus){
  if(primary)f.elements.namedItem(focus)?.focus();
  return ()=>{
   if(notice.textContent)throw Error(notice.textContent);
-  return {lines:draft.rows,children:draft.children};
+  const custom=Object.fromEntries(draft.fields('education').map((k,i)=>{
+   const name=(labels.get(k)||'').trim();
+   return [k,name==='Child '+(i+1)?'':name];
+  }));
+  return {lines:draft.rows,children:draft.children,labels:custom};
  };
 }
-function simpleEditor(focus){
- const data=budgetCache.data,s=data.simple,c=s?.config,year=data.year;
+function budgetPreferences(){
+ const years=Object.keys(state.flex_plans||{}).sort().reverse();
+ if(!years.length)return '';
+ return `<section class="card" id="sf-preferences"><div class="card-head"><h2>Budget settings</h2></div>
+ <div class="card-body">${years.map(year=>`<div class="settings-row"><span>${esc(year)} · Allowance & annual funds</span><button class="link-button" data-plan-settings="${esc(year)}">Manage</button></div>`).join('')}</div></section>`;
+}
+function planSettings(year){
+ const c=state.flex_plans?.[year],revision=state.revision;
+ if(!c||!/^\d{4}$/.test(year))return;
+ const accounts=state.accounts.filter(a=>!a.hidden&&!a.archived&&['checking','savings','debit'].includes(a.bank_type));
  const input=(id,label,v)=>`<label>${label}<input class="private-input" type="number" inputmode="numeric" name="${id}" step="1" min="0" required value="${Math.round(Number(v||0))}"></label>`;
- const accounts=state.accounts.filter(a=>visibleAccount(a)&&['checking','savings','debit'].includes(a.bank_type));
+ modal('Budget settings · '+year,`<form id="sf-settings">
+ <h3>Allowance</h3>
+ <div class="sf-edit"><label>Budget label<input type="text" name="allowance" maxlength="40" value="${esc(c.labels?.allowance||'')}" placeholder="Personal allowance"></label>
+ <label>Bank account<select name="account"><option value="">No separate account</option>
+ ${accounts.map(a=>`<option value="${esc(a.id)}" ${a.id===c.account?'selected':''}>${esc(a.name)}</option>`).join('')}
+ ${c.account&&!accounts.some(a=>a.id===c.account)?'<option value="'+esc(c.account)+'" selected>Unavailable account</option>':''}</select></label></div>
+ <p class="help">Purchases on this account use the allowance. Funding transfers stay excluded.</p>
+ <details><summary>Opening balances & bill dates</summary>
+ <label>Monthly funding day<input name="payday" type="number" required min="1" max="31" value="${c.payday}"></label>
+ ${simpleFunds.map(k=>`<h3>${simpleFields[k]}</h3><div class="sf-edit">
+ ${input('open_'+k,'January opening balance',c.opening[k])}
+ ${input('bill_'+k,'Next bill',c.bills[k]?.amount)}</div>
+ <label>Due date<input type="date" min="${year}-01-01" max="${year}-12-31" name="due_${k}" value="${c.bills[k]?.date||''}"></label>`).join('')}
+ <label class="inline-check"><input type="checkbox" name="reserve" ${c.reserve?'checked':''}>Exclude these funds from emergency cash during ${year}</label>
+ <p class="help">Keep these amounts out of the manual reserve to avoid counting them twice.</p></details>
+ ${formFooter('Save settings')}</form>`);
+ const f=$('#sf-settings'),initial=new FormData(f),read=k=>f.elements.namedItem(k).value;
+ const changed=k=>read(k)!==initial.get(k);
+ f.addEventListener('submit',async e=>{
+  e.preventDefault();e.stopPropagation();
+  const button=f.querySelector('[type=submit]');
+  if(button.disabled)return;
+  button.disabled=true;
+  try{
+   if(amountsHidden)throw Error('Show amounts before saving.');
+   if(revision!==state.revision)throw Error('Settings changed. Reopen the editor.');
+   const payload={month:year+'-01',span:'year',amounts:{},opening:{},bills:{},payday:Number(read('payday')),reserve:f.elements.namedItem('reserve').checked};
+   if(changed('allowance'))payload.labels={allowance:read('allowance').trim()};
+   if(changed('account'))payload.account=read('account')||null;
+   for(const k of simpleFunds){
+    const date=read('due_'+k),amount=read('bill_'+k);
+    if(changed('open_'+k))payload.opening[k]=read('open_'+k);
+    if(!changed('due_'+k)&&!changed('bill_'+k))continue;
+    if(Boolean(date)!==(Number(amount)>0))throw Error('For '+simpleFields[k]+', enter both the next bill and its date, or clear the date and set the bill to zero.');
+    payload.bills[k]=date?{date,amount}:null;
+   }
+   await api('/api/planning/simple','POST',payload);
+   closeModal();budgetCache=null;await refresh();announce('Budget settings saved.');
+  }catch(error){formError(error);}finally{button.disabled=false;}
+ });
+}
+function simpleEditor(focus){
+ const data=budgetCache.data,c=data.simple?.config,year=data.year;
  if($('#modal').open)closeModal();
  modal(c?'Edit monthly plan':'Simple budget · '+year,`<form id="simple-editor">
  <div class="sf-prefs">
@@ -362,26 +428,12 @@ function simpleEditor(focus){
  <div id="sf-grid"></div>
  <div id="sf-notice" role="alert"></div>
  <div class="sf-gridrow" id="sf-preview" aria-live="polite"></div>
- <p class="help">Enter either amount. Annual covers all of ${year}. Expand a category to adjust its split.</p>
- <details><summary>Allowance account · ${year}</summary>
- <label>Bank account<select name="account"><option value="">No separate account</option>
- ${accounts.map(a=>`<option value="${esc(a.id)}" ${a.id===c?.account?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
- <p class="help">Personal purchases on this account use the allowance only. Funding transfers stay excluded.</p></details>
- <details ${focus==='funds'?'open':''}><summary>Opening balances & bill dates · ${year}</summary>
- <label>Monthly funding day<input name="payday" type="number" required min="1" max="31" value="${c?.payday||1}"></label>
- ${simpleFunds.map(k=>`<h3>${simpleFields[k]}</h3><div class="sf-edit">
- ${input('open_'+k,'January opening balance',c?.opening[k])}
- ${input('bill_'+k,'Next bill',c?.bills[k]?.amount)}</div>
- <label>Due date<input type="date" min="${year}-01-01" max="${year}-12-31" name="due_${k}" value="${c?.bills[k]?.date||''}"></label>`).join('')}
- <label class="inline-check"><input type="checkbox" name="reserve" ${c?.reserve?'checked':''}>Exclude these funds from emergency cash during ${year}</label>
- <p class="help">Use only for funds held in liquid accounts. Exclude them from the separate manual reserve to avoid counting twice.</p>
- </details>
+ <p class="help">Enter either amount. Annual covers all of ${year}.</p>
  ${formFooter('Save plan')}</form>`);
  const f=$('#simple-editor'),item=k=>f.elements.namedItem(k),read=k=>item(k).value;
- const initial=new FormData(f),rev=data.revision,month=budgetMonth;
+ const rev=data.revision,month=budgetMonth;
  const snapshot=planEditorGrid(f,data.layout,month,focus);
  item('columns').addEventListener('change',()=>f.dataset.columns=read('columns'));
- if(focus==='funds')item('payday').focus();
  f.addEventListener('submit',async e=>{
   e.preventDefault();e.stopPropagation();
   const button=f.querySelector('[type=submit]');
@@ -390,15 +442,7 @@ function simpleEditor(focus){
   try{
    if(amountsHidden)throw Error('Show amounts before saving.');
    if(rev!==state.revision)throw Error('The plan changed. Reopen the editor.');
-   const changed=k=>!c||read(k)!==initial.get(k);
-   const payload={month,span:c?read('span'):'year',...snapshot(),opening:{},bills:{},payday:Number(read('payday')),reserve:item('reserve').checked};
-   if(changed('account'))payload.account=read('account')||null;
-   for(const k of simpleFunds){
-    const date=read('due_'+k),amount=read('bill_'+k);
-    if(Boolean(date)!==(Number(amount)>0))throw Error('For '+simpleFields[k]+', enter both the next bill and its date, or clear the date and set the bill to zero.');
-    if(changed('open_'+k))payload.opening[k]=read('open_'+k);
-    if(changed('due_'+k)||changed('bill_'+k))payload.bills[k]=date?{date,amount}:null;
-   }
+   const payload={month,span:c?read('span'):'year',...snapshot()};
    await api('/api/planning/simple','POST',payload);
    closeModal();budgetCache=null;await refresh();announce('Budget saved.');
   }catch(error){formError(error);}finally{button.disabled=false;}
@@ -407,6 +451,7 @@ function simpleEditor(focus){
 document.addEventListener('click',e=>{
  const button=e.target.closest?.('button');if(!button)return;
  if(button.dataset.page==='budget')showEmergency=button.classList.contains('home-fund');
+ if(button.dataset.planSettings)planSettings(button.dataset.planSettings);
  if('simpleEdit' in button.dataset)simpleEditor(button.dataset.simpleEdit);
  if(button.dataset.planGroup)planActivity(button.dataset.planGroup,button.dataset.period);
  if(button.dataset.simpleActivity)simpleActivity(button.dataset.simpleActivity);

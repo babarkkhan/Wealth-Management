@@ -1,5 +1,11 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-27 - A simpler monthly plan
+
+- Compare the flexible [monthly spending limit](../README.md#monthly-spending-limit) with all planned spending. The current month shows what remains after posted and pending charges.
+- Edit child names in Education. Customize the allowance and manage optional balances and bill dates in Settings.
+- Housing and Personal & lifestyle have clearer labels. Personal shopping rolls into Household purchases. Older plans keep their totals, and detailed categories remain available in Reports.
+
 ## 2026-12-27 - Posted spending by subcategory
 
 - [Open a budget group](../README.md#review-actuals-by-subcategory) to compare planned and posted amounts and filter the underlying transactions. You can review older years without creating a budget.
