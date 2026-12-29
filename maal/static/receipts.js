@@ -1,6 +1,7 @@
 'use strict';
 function receiptEntry(){
- return reportScope==='household'?'<div class="rc-entry"><button class="secondary" data-rc="list">Amazon receipts</button></div>':'';
+ const n=state.receipt_review_count;
+ return reportScope==='household'?`<div class="rc-entry"><button class="secondary" data-rc="list">Amazon receipts${n?' · '+n+' to review':''}</button></div>`:'';
 }
 function receiptSettings(){
  return '<section class="card"><div class="card-head"><h2>Amazon receipts</h2><button class="link-button" data-rc="settings">Manage Gmail</button></div></section>';
@@ -36,11 +37,15 @@ function receiptDrawer(t){
    const gross=arr=>arr.reduce((n,t)=>n+Math.round(-Number(t.amount)*100),0)/100;
    const covered=gross(matched.filter(t=>t.kind==='expense'));
    const offers=data.offers.filter(r=>!target||r.candidates.includes(target));
+   const review=offers.filter(r=>!r.waiting),waiting=offers.filter(r=>r.waiting);
+   const offerRow=r=>`<div class="rc-row"><span>${privateText(title(r))}<small>${esc(r.date)} · ${esc(r.kind)} · ${money(r)}</small><small>${esc(r.reason)}</small></span>${action('review',r.waiting?'View':'Review',r.id)}</div>`;
    const linked=entries.filter(t=>data.links[t.id]&&(!target||target===t.id)).sort((a,b)=>b.date.localeCompare(a.date));
+   const needsCheck=t=>data.links[t.id].stale||data.links[t.id].cancelled||data.links[t.id].changed;
+   const flagged=linked.filter(needsCheck),resolved=linked.filter(t=>!needsCheck(t));
    const unmatched=entries.filter(t=>!data.links[t.id]).sort((a,b)=>b.date.localeCompare(a.date));
    const linkRow=t=>{
      const l=data.links[t.id],r=l.receipt;
-     return `<div class="rc-row"><span>${privateText(title(r))}<small>${esc(t.date)} · ${l.stale?'Posting changed · check':l.cancelled?'Check cancellation':l.automatic?'Automatic':'Confirmed'} · ${cash(t.amount)}</small></span>${action('linked','Details',t.id)}</div>`;
+     return `<div class="rc-row"><span>${privateText(title(r))}<small>${esc(t.date)} · ${l.stale?'Posting changed · check':l.cancelled?'Check cancellation':l.changed?'Shipment changed':l.automatic?'Automatic':'Confirmed'} · ${cash(t.amount)}</small></span>${action('linked','Details',t.id)}</div>`;
    };
    show('Amazon receipts',`
     <div class="rc-tools">${action('import','Import emails','','primary')}${action('settings','Gmail settings')}${data.sync.connected?action('sync','Sync now'):''}</div>
@@ -48,9 +53,10 @@ function receiptDrawer(t){
     <div class="rc-summary"><span>Net spending<b>${cash(gross(entries))}</b></span><span>Purchases linked<b>${cash(covered)}</b></span><span>Coverage<b>${gross(purchases)?Math.round(100*covered/gross(purchases))+'%':'—'}</b></span></div>
     <small>All visible USD history · Coverage uses purchases before refunds</small>
     ${target&&bank.has(target)?`<p class="rc-notice">${esc(bank.get(target).date)} · ${cash(bank.get(target).amount)} ${action('all','Show all','','link-button')}</p>`:''}
-    <h3>Receipts to match · ${offers.length}</h3>
-    ${offers.map(r=>`<div class="rc-row"><span>${privateText(title(r))}<small>${esc(r.date)} · ${esc(r.kind)} · ${money(r)}</small><small>${esc(r.reason)}</small></span>${action('review','Review',r.id)}</div>`).join('')||'<p class="help">No receipts waiting here. Import an order or shipment to get started.</p>'}
-    <details ${target&&linked.length?'open':''}><summary>Linked orders · ${linked.length}</summary>${linked.map(linkRow).join('')}</details>
+    <h3>${review.length+flagged.length?'Needs review · '+(review.length+flagged.length):'Nothing needs review'}</h3>
+    ${flagged.map(linkRow).join('')}${review.map(offerRow).join('')}
+    ${waiting.length?`<details ${target?'open':''}><summary>Waiting for sync · ${waiting.length}</summary>${waiting.map(offerRow).join('')}</details>`:''}
+    <details ${target&&resolved.length?'open':''}><summary>Linked orders · ${resolved.length}</summary>${resolved.map(linkRow).join('')}</details>
     <details><summary>Unmatched bank entries · ${unmatched.length}</summary>${unmatched.map(t=>`<div class="rc-row"><span>${esc(t.date)} · ${esc(accountName(t.account_id))}<small>${privateText(t.description)}</small></span>${cash(t.amount)}</div>`).join('')}</details>
     <details><summary>Excluded · ${data.ignored.length} ignored · ${data.cancelled} cancellations</summary>${data.ignored.map(r=>`<div class="rc-row">${privateText(title(r))}${action('ignore','Restore',r.id)}</div>`).join('')}</details>`);
  }
@@ -61,7 +67,11 @@ function receiptDrawer(t){
     <form id="rc-options"><label>Trusted forwarder<input type="email" name="sender" placeholder="Optional for direct Amazon mail" value="${esc(s.sender||'')}"></label>
     <label>Exact recipient line from the receipt<input name="recipient" placeholder="First name - CITY, ST" value="${esc(s.recipient||'')}"></label>
     <label>Payment account<select name="account"><option value="">Review only</option>${state.accounts.filter(a=>reportAccount(a)&&a.currency==='USD').map(a=>`<option value="${esc(a.id)}" ${s.account===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
-    <label class="inline-check"><input type="checkbox" name="auto" ${s.auto?'checked':''}>Auto-allocate unique, exact shipments for this recipient</label>
+    <label>Automatic matching<select name="mode">
+    <option value="off">Review every receipt</option>
+    <option value="items" ${s.auto&&!s.extended?'selected':''}>Itemized shipments only</option>
+    <option value="extended" ${s.auto&&s.extended?'selected':''}>Clear orders, shipments and full refunds</option></select></label>
+    <p class="help">Only unique, exact matches on this account qualify. Clear orders can use a recognized product type from the email subject.</p>
     <p class="help">Save these before connecting. Changes to the sender or recipient leave existing receipts for review.</p>
     <button class="primary" type="submit">Save settings</button></form>
     <h3>Read-only Gmail connection</h3>
@@ -89,6 +99,7 @@ function receiptDrawer(t){
    show('Linked receipt',`${back()}${source(r)}
     ${l.stale?'<p class="warning">This posting changed. Maal is using its bank category.</p>':''}
     ${l.cancelled?'<p class="warning">Cancellation received. Check this allocation against the posted charge.</p>':''}
+    ${l.changed?'<p class="warning">The shipment differs from this order. Check the allocation and unlink it if needed.</p>':''}
     ${l.rows.map(row=>`<div class="rc-row"><span>${privateText(row.title)}<small>${esc(row.category)}</small></span>${cash(row.amount)}</div>`).join('')}
     <p class="help">Unlink to revise all allocations for this receipt. Original bank categories return immediately.</p>${action('unlink','Unlink receipt',id)}`);
  }
@@ -137,7 +148,7 @@ function receiptDrawer(t){
       <div class="rc-tools"><label class="inline-check"><input type="checkbox" name="remember">Remember this product</label>${action('remove','Remove','','link-button')}</div>`;
      $('#rc-lines').append(field);
    }
-   (r.items.length?r.items:[{}]).forEach(add);
+   (r.items.length?r.items:[{title:r.hint||'',cents:r.currency==='USD'?r.total:null}]).forEach(add);
    f.oninput=recalc;f.onchange=recalc;
    f.onclick=e=>{
      const btn=e.target.closest('button');
@@ -201,7 +212,7 @@ function receiptDrawer(t){
        const result=await api('/api/receipts/gmail','POST',{action:'connect',replace:data.sync.connected,...values});
        location.assign(result.url);return;
      }
-     if(f.id==='rc-options')return save({...values,action:'settings',auto:!!values.auto});
+     if(f.id==='rc-options')return save({...values,action:'settings',auto:values.mode!=='off',extended:values.mode==='extended'});
      if(f.id==='rc-import'){
        const list=[...f.querySelector('input').files],text=f.querySelector('textarea').value.trim();
        if(text)list.push(new Blob([text]));

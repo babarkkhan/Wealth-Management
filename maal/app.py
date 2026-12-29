@@ -270,6 +270,7 @@ def create_app(config=None):
         data.pop("statement_controls", None)
         data.pop("benefits", None)
         data.pop("_simplefin", None)
+        data['receipt_review_count']=receipts.review_count(data)
         receipt_data=data.pop('_receipts',{})
         data['receipt_lines']={t['id']:link['rows'] for t in data['transactions']
             if t['account_id'] not in hidden_ids and receipts.active(t,link:=receipt_data.get('links',{}).get(t.get('id')))}

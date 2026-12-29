@@ -2,7 +2,7 @@
 
 [Amazon receipts](docs/RECEIPTS.md) let you split a card charge across products and categories. Import downloaded emails or sync a dedicated Gmail label using read-only access. For a single owner, Google Personal mode avoids weekly testing renewals. Recheck earlier emails after parser upgrades.
 
-Use the [one-time approval API](docs/RECEIPTS.md#one-time-approval-api) to match a verified receipt when its bank charge posts, while keeping other receipts in review.
+Turn on [automatic matching](docs/RECEIPTS.md#automatic-matching) for new Amazon purchases and full refunds on one account. Reports separates uncertain receipts from those waiting for the bank. You can also [approve a single receipt](docs/RECEIPTS.md#one-time-approval-api) while keeping other receipts in review.
 
 Maal is a self-hosted household finance app. Bring bank activity, statements and investment records into one ledger. See where your money went, compare spending with your monthly budget and check how long your cash would cover essential bills after paying off your cards.
 

@@ -145,6 +145,104 @@ def test_partial_refund_and_split():
     assert list(d['_receipts']['links'])==['refund']
 
 
+def extended():
+    d=fixture()
+    receipts.change(d,dict(d['_receipts']['settings'],action='settings',extended=True))
+    return d
+
+
+def test_new_subject_only_order_and_later_shipment():
+    from datetime import date
+    d=extended()
+    t=d['transactions'].pop()
+    day=date.today().isoformat()
+    order=dict(event(),kind='order',items=[],hint='Shoes',date=day)
+    receipts.ingest(d,[order])
+    assert receipts.propose(d)[0]['waiting'] and receipts.review_count(d)==0
+    t['date']=day
+    d['transactions'].append(t)
+    assert receipts.automatic(d)==1 and receipts.automatic(d)==0
+    assert list(receipts.postings(d))[0]['category']=='Personal shopping'
+    assert t['category']=='Household purchases'
+    shipment=dict(order,id='new',kind='shipment')
+    receipts.ingest(d,[shipment])
+    assert not receipts.review_count(d) and not receipts.propose(d)
+    receipts.ingest(d,[dict(shipment,id='second',total=100)])
+    assert receipts.review_count(d)==1 and receipts.preview(d)['links']['p']['changed']
+    receipts.change(d,dict(action='unlink',id='p'))
+    assert not receipts.automatic(d)
+
+
+def test_extended_retries_on_empty_inbox_and_preserves_approvals():
+    d,t,order=waiting()
+    receipts.change(d,dict(d['_receipts']['settings'],action='settings',account='a',auto=True,extended=True))
+    d['transactions'].append(t)
+    assert receipts.automatic(d)==1 and not d['_receipts']['approved']
+    assert list(receipts.postings(d))[0]['category']=='Education'
+
+
+def test_extended_split_and_refund():
+    d=extended()
+    r=event()
+    assert receipts.ingest(d,[dict(r,id='order',kind='order'),r])['automatic']==1
+    credit=dict(d['transactions'][0],id='credit',kind='refund',amount='21.01',date='2026-05-12')
+    d['transactions'].append(credit)
+    refund=dict(r,id='refund',kind='refund',items=[],date='2026-05-10')
+    trial=copy.deepcopy(d)
+    assert not receipts.ingest(trial,[dict(refund,total=1100)])['automatic']
+    assert receipts.review_count(trial)==1
+    assert receipts.ingest(d,[refund])['automatic']==1
+    rows=list(receipts.postings(d))
+    assert [(i['category'],i['amount']) for i in rows]==[
+        ('Household purchases','-10.51'),('Groceries','-10.50'),
+        ('Household purchases','10.51'),('Groceries','10.50')]
+    assert not receipts.review_count(d) and not receipts.automatic(d)
+
+
+@pytest.mark.parametrize('case',['unknown','mixed','duplicate','wrong_card','competition','different',
+                                 'manual','cancel','partial','edited','late','recipient','old','hold','foreign'])
+def test_extended_review_exceptions(case):
+    d=extended()
+    t=d['transactions'][0]
+    r=dict(event(),items=[],hint='Household supplies')
+    extra=[]
+    if case=='unknown':
+        r['hint']='Miscellaneous'
+    if case=='mixed':
+        r['hint']='Shoes and groceries'
+    if case=='duplicate':
+        d['transactions'].append(dict(t,id='second'))
+    if case=='wrong_card':
+        d['accounts'].append(dict(d['accounts'][0],id='b'))
+        t['account_id']='b'
+    if case=='competition':
+        extra.append(dict(r,id='other',order='other'))
+    if case=='different':
+        extra.append(dict(r,id='order',kind='order',hint='Shoes'))
+    if case=='manual':
+        r['message']=None
+    if case=='cancel':
+        extra.append(dict(r,id='x',kind='cancel'))
+    if case=='partial':
+        extra.append(dict(r,id='x',kind='order',total=4202))
+    if case=='edited':
+        t['classification_source']='Manually classified'
+    if case=='late':
+        t['date']='2026-05-19'
+    if case=='recipient':
+        r['recipient_ok']=False
+    if case=='old':
+        d=fixture()
+        receipts.ingest(d,[r],allow_auto=False)
+        receipts.change(d,dict(d['_receipts']['settings'],action='settings',extended=True))
+    if case=='hold':
+        r['hold']=True
+    if case=='foreign':
+        r['currency']='EUR'
+    assert not receipts.ingest(d,[r]+extra)['automatic']
+    assert receipts.review_count(d)>0 and not d['_receipts'].get('links')
+
+
 def waiting():
     d=fixture()
     d['_receipts']['settings'].update(auto=False,account='')

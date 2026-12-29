@@ -33,12 +33,12 @@ Use a dedicated mailbox if you need mailbox isolation. [Gmail read-only access](
    {subject:ordered subject:shipped subject:cancelled subject:canceled} {"auto-confirm" "shipment-tracking" "ship-confirm" "order-update"} "amazon.com"
    ```
 
-   Apply **Wealth/Amazon** and include existing matches for history. Archiving and marking read are optional after previewing. Keep delivery notices, passcodes, security alerts and promotions out. Inspect refund messages before labeling them. Refund formats vary and require review.
+   Apply **Wealth/Amazon** and include existing matches for history. Archiving and marking read are optional after previewing. Keep delivery notices, passcodes, security alerts and promotions out. Inspect refund messages before labeling them. Only labeled messages reach Maal.
 
 2. In **Gmail settings**, save the exact trusted forwarder for inline forwards. Direct Amazon senders need no forwarder. Leave automation off to start.
 3. Create a dedicated [Google Cloud project](https://console.cloud.google.com/), enable Gmail API, configure the OAuth consent screen and add your Gmail account as a test user if using external testing. Create a [Web application client](https://developers.google.com/identity/protocols/oauth2/web-server). Register exactly the redirect URI displayed in Maal, including the port for loopback. Keep client credentials out of source control. Google can expire refresh tokens for external testing projects after seven days.
 4. While signed into Maal, enter that client ID and secret in **Connect with a Google web client**, and grant access to the mailbox containing the label. Use **Sync now** or leave the server running for 15-minute checks. Backfill processes up to 40 new messages per check. Use **Retry skipped** after fixing a sender or parser issue.
-5. For optional automation, enter the full recipient line, including the city and state exactly as shown, and choose a USD payment account. Configure these before importing. Auto-allocation requires a Gmail shipment with a matching recipient, a single uncontested exact amount on the selected account within four days, recognized product categories and an existing Household purchases posting. It is for households with a unique recipient line. Anyone sharing that line should use review mode. Changes to those identity settings leave existing evidence for review.
+5. For optional automation, enter the full recipient line, including the city and state exactly as shown, and choose a USD payment account. Use review mode if several people share that recipient line. Changes to the sender or recipient leave existing evidence for review.
 6. Disconnect in Maal to stop sync and request revocation. Verify revocation in your Google account if disconnected offline. Google consent credentials are stored in a separate encrypted file. Local disconnection keeps imported evidence and allocations. Old encrypted backups can retain earlier data.
 
 ## Owner-only Gmail setup
@@ -47,11 +47,23 @@ For one Google account, use [Personal mode onboarding](https://console.cloud.goo
 
 Existing external apps cannot switch to Personal mode. While the previous connection still works, create a new Personal client, then use **Gmail settings → Replace Google client**. Enter the credentials directly in Maal and grant access once. Maal checks the mailbox identity, label and refresh token before switching. It requests revocation of the previous project's grant. Use separate projects dedicated to this integration. If the old grant has already expired, disconnect it first.
 
+## Automatic matching
+
+In **Reports → Amazon receipts → Gmail settings**, choose a payment account, choose a mode and save.
+
+- **Review every receipt** keeps general automation off. One-time approvals still run.
+- **Itemized shipments only** requires recognized products, a unique exact charge within four days and a Household purchases posting.
+- **Clear orders, shipments and full refunds** processes new receipts. A confirmed recipient and one uncontested, exact posted Amazon transaction on the selected account are required. The bank date can be two days before through ten days after the email date.
+
+Maal uses saved product choices and local category rules. When item prices are missing, an exact, recognized subject label can classify the entire charge. A full refund with one matching, linked purchase reverses the same categories. Manual category edits, conflicting evidence, split payments, partial refunds and unclear products require review.
+
+**Waiting for sync** holds clear receipts until the bank posts. Each complete Gmail check retries even without new mail. Check **Needs review** for exceptions, including a missing posting after the matching window. **Linked orders** lets you inspect or undo matches. A later shipment that conflicts with an automatically linked order triggers review. Unsupported emails are counted in Gmail settings.
+
 ## Rechecking receipts
 
 ![Masked example of Gmail receipt controls](screenshots/receipt-settings.jpg)
 
-Choose **Gmail settings → Recheck label** after a parser update. Maal reads up to 40 labeled messages per pass. Use **Sync now** until the history queue clears or wait for scheduled checks. Rechecks preserve ignored and linked records. Keep auto-allocation off for review. An order email with distinct order numbers needs an explicit total in each block. Category descriptions from the subject are review hints only. A receipt without item prices requires manual verification.
+Choose **Gmail settings → Recheck label** after a parser update. Maal reads up to 40 labeled messages per pass. Use **Sync now** until the history queue clears or wait for scheduled checks. Rechecks preserve ignored and linked records. Keep auto-allocation off for manual review. An order email with distinct order numbers needs an explicit total in each block.
 
 ## One-time approval API
 

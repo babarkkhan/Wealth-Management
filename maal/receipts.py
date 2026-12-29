@@ -9,6 +9,10 @@ from . import categories, amazon_mail
 
 CHOICES=[c['id'] for g in categories.GROUPS if g['type']=='spending' for c in g['children']]
 RULES=[
+    ('Personal care',r'massage guns?|hair brushes?|skin care|skincare|body wash|sunscreen'),
+    ('Healthcare',r'acne treatment|blood pressure monitor|medical tape'),
+    ('Personal shopping',r'passport holders?|earpods|screen protectors|keyboard cases|(?:ipad|tablet|phone) cases?|luggage|suitcases?|jeans|hoodies'),
+    ('Household purchases',r'surge protectors?|vacuum cleaners?|bed sheets?|pillowcases?|bath towels?|laundry detergent'),
     ('Education',r'school supplies|workbook|textbook|phonics|flash cards'),
     ('Groceries',r'protein bars?|cereal|olive oil|pasta|snacks?|oatmeal'),
     ('Entertainment',r'board game|gaming controller|video game|puzzle|lego'),
@@ -17,6 +21,25 @@ RULES=[
     ('Personal shopping',r't.shirt|shoes|socks|slippers|headphones|screen protector|keyboard case|earbuds|sneakers'),
     ('Household purchases',r'detergent|paper towels|soap dispenser|dish soap|batteries|bed frame|space heater|trash bags')
 ]
+
+# Subject labels are whole phrases. Never guess from part of a mixed department.
+DEPARTMENTS={
+    'Household purchases':('household supplies','household essentials','furniture','kids furniture',
+        'furniture hardware','hardware','tools','bedding','vacuums','vacuum cleaners','kitchenware',
+        'bathroom fixtures','garden','surge protectors','space heaters','cleaning supplies'),
+    'Personal shopping':('shoes','apparel','clothing','luggage','laptop accessories',
+        'computer accessories','wireless accessories','device accessories','headphones'),
+    'Personal care':('personal care','skincare','skin care','hair care','oral care','bath & body'),
+    'Groceries':('groceries','grocery','snacks','pantry staples'),
+    'Education':('school supplies','textbooks','workbooks'),
+    'Entertainment':('board games','video games','toys & games'),
+    'Healthcare':('first aid','medical supplies'),
+}
+
+
+def department(store,title):
+    return store.get('rules',{}).get(product(title)) or next(
+        (cat for cat,labels in DEPARTMENTS.items() if title.casefold() in labels),None)
 
 
 def eligible(data):
@@ -129,10 +152,97 @@ def propose(data):
                 reason='Check item categories'
             offers.append(dict(**{**r,'items':rows},matches=[t['id'] for t in matches],
                                candidates=[t['id'] for t in nearby],reason=reason))
+    config=store.get('settings',{})
+    indexed={t['id']:t for t in tx}
     for offer in offers:
         if len(offer['matches'])==1 and counts[offer['matches'][0]]>1:
             offer['reason']='Competing receipts'
+        entry=store.get('approved',{}).get(offer['order'])
+        if entry:
+            if not offer['matches'] and same_purchase(store,offer,entry):
+                wait_for_posting(offer,30)
+        elif config.get('auto') and config.get('extended'):
+            plan_purchase(store,offer,groups[offer['order']],indexed,counts)
     return sorted(offers,key=lambda r:r['date'],reverse=True)
+
+
+def wait_for_posting(r,days):
+    if (date.today()-date.fromisoformat(r['date'])).days<=days:
+        r.update(waiting=True,reason='Waiting for a posted amount')
+    else:
+        r['reason']='No matching posting in the expected window'
+
+
+def plan_purchase(store,r,group,tx,claims):
+    """Compute both the review explanation and the allocation from the same evidence."""
+    def flag(reason):
+        r['reason']=reason
+    account=store['settings']['account']
+    credit=r['kind']=='refund'
+    if not r.get('message') or not r.get('recipient_ok'):
+        return flag('Verify recipient and email source')
+    if r['currency']!='USD' or not r['total'] or r.get('last4') or r.get('hold'):
+        return flag('Check payment details and total')
+    if r['id'] in store.get('prior_receipts',[]):
+        return flag('Received before automatic matching was enabled')
+    if any(e['kind']=='cancel' for e in group):
+        return flag('Cancellation on this order')
+    if len(r['matches'])>1 or any(claims[k]!=1 for k in r['matches']):
+        return
+    if credit:
+        originals=[(tx[k],link) for k,link in store.get('links',{}).items()
+                   if k in tx and store['events'][link['event']]['order']==r['order']]
+        if len(originals)!=1 or sum(e['kind']=='refund' for e in group)!=1:
+            return flag('Verify the original purchase')
+        original,link=originals[0]
+        if (not active(original,link) or original['kind']!='expense' or original['account_id']!=account
+                or original['date']>r['date'] or -Decimal(original['amount'])*100!=r['total']
+                or store['events'][link['event']]['total']!=r['total']):
+            return flag('Check partial or changed refund')
+        rows=[dict(title=i['title'],category=i['category'],cents=int(-Decimal(i['amount'])*100))
+              for i in link['rows']]
+    else:
+        if not same_purchase(store,r,dict(event=r['id'],total=r['total'])):
+            return flag('Check split shipments or different order totals')
+        # Prefer itemized evidence even when the shipment only names a department.
+        details=[e for e in group if e['items']]
+        hints={e['hint'].casefold() for e in group if e.get('hint')}
+        if details:
+            e=details[0]
+            if any(x['items']!=e['items'] for x in details):
+                return flag('Order and shipment items differ')
+            base=sum((i['unit'] or 0)*i['qty'] for i in e['items'])
+            amounts=parts(e)
+            if not amounts or not base<=r['total']<=base*1.15:
+                return flag('Check the item prices and adjustments')
+            rows=[dict(title=i['title'],category=suggestion(store,i['title']),cents=n)
+                  for i,n in zip(e['items'],amounts)]
+            for hint in hints:
+                cat=department(store,hint)
+                if cat and any(row['category']!=cat for row in rows):
+                    return flag('Check conflicting product categories')
+        elif len(hints)==1:
+            title=next(e['hint'] for e in group if e.get('hint'))
+            rows=[dict(title=title,category=department(store,title),cents=r['total'])]
+        else:
+            return flag('Check missing or mixed product details')
+    if (not 1<=len(rows)<=80 or any(i['category'] not in CHOICES or not 0<i['cents']<100_000_000
+            or not 1<=len(i['title'].strip())<=450 or re.search(r'@|\d{10,}',i['title']) for i in rows)):
+        return flag('Choose a category for the unrecognized items')
+    if not r['matches']:
+        return wait_for_posting(r,10)
+    t=tx[r['matches'][0]]
+    if t['account_id']!=account:
+        return flag('Exact amount on another account')
+    if (Decimal(t['amount'])*100!=(r['total'] if credit else -r['total'])
+            or not -2<=(date.fromisoformat(t['date'])-date.fromisoformat(r['date'])).days<=10
+            or not re.search(r'\b(?:amazon(?:\.com)?|amzn)(?=[\s*]|$)',t['description'],re.I)):
+        return flag('Verify merchant, payment direction and posting date')
+    if (t['category']!='Household purchases' and any(i['category']!=t['category'] for i in rows)
+            or t.get('classification_source')=='Manually classified' or t.get('budget_detail')
+            or t.get('classification_issue')):
+        return flag('Check the existing bank category')
+    r.update(waiting=True,reason='Ready for the next receipt sync',allocation=rows)
 
 
 def allocate(data,values,auto=False):
@@ -240,6 +350,13 @@ def automatic(data):
             continue
         if not config.get('auto'):
             continue
+        if config.get('extended'):
+            if r.get('allocation'):
+                uid=r['matches'][0]
+                rows=[dict(i,id=uid) for i in r['allocation']]
+                allocate(data,dict(ids=[uid],event=r['id'],rows=rows),True)
+                count+=1
+            continue
         if (r['kind']!='shipment' or not r.get('message') or r['reason']!='Confirm this purchase'
                 or not r['items'] or any(not i.get('cents') for i in r['items'])
                 or r.get('hold') or not r.get('recipient_ok') or r.get('last4')):
@@ -270,8 +387,16 @@ def ingest(data,events,*,allow_auto=True):
             added+=1
     cancelled={e['order'] for e in existing.values() if e['kind']=='cancel'}
     for link in store.get('links',{}).values():
-        if existing[link['event']]['order'] in cancelled:
+        original=existing[link['event']]
+        if original['order'] in cancelled:
             link['cancel_warning']=True
+        if added and link['automatic'] and original['kind']=='order':
+            shipments=[e for e in existing.values() if e['order']==original['order'] and e['kind']=='shipment']
+            if len(shipments)>1 or any(e['total']!=original['total'] or e['currency']!='USD'
+                    or e.get('hold') or not e.get('recipient_ok') or e.get('last4')
+                    or (e.get('hint') and original.get('hint') and e['hint'].casefold()!=original['hint'].casefold())
+                    or (e['items'] and e['items']!=original['items']) for e in shipments):
+                link['shipment_warning']=True
     return dict(added=added,automatic=automatic(data) if allow_auto else 0)
 
 
@@ -320,9 +445,23 @@ def change(data,v):
             store.pop('approved',None)
             for e in store.get('events',{}).values():
                 e['recipient_ok']=False
-        store['settings']=dict(recipient=recipient,account=account,sender=sender,auto=v.get('auto') is True)
+        extended=v.get('auto') is True and v.get('extended') is True
+        if extended and (not old.get('extended') or account!=old.get('account')):
+            store['prior_receipts']=list(store.get('events',{}))
+        store['settings']=dict(recipient=recipient,account=account,sender=sender,auto=v.get('auto') is True,
+                               extended=extended)
         return
     raise ValueError('Unknown receipt action.')
+
+
+def review_count(data):
+    store=data.get('_receipts',{})
+    if not store.get('events'):
+        return 0
+    links=store.get('links',{})
+    return sum(not r.get('waiting') for r in propose(data))+sum(
+        1 for t in eligible(data) if (link:=links.get(t['id'])) and
+        (not active(t,link) or link.get('cancel_warning') or link.get('shipment_warning')))
 
 
 def preview(data):
@@ -332,7 +471,7 @@ def preview(data):
     ids={t['id'] for t in tx}
     events=store.get('events',{})
     links={t['id']:dict(rows=l['rows'],automatic=l['automatic'],receipt=events[l['event']],
-                    cancelled=l.get('cancel_warning',False),stale=not active(t,l))
+                    changed=l.get('shipment_warning',False),cancelled=l.get('cancel_warning',False),stale=not active(t,l))
            for t in tx if (l:=linked.get(t['id']))}
     return dict(offers=propose(data),links=links,transactions=sorted(ids),choices=CHOICES,
                 approved=store.get('approved',{}),

@@ -1,5 +1,10 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-29 - Automatic Amazon categories
+
+- Turn on [automatic matching](RECEIPTS.md#automatic-matching) for new orders, shipments and full refunds on one payment account. Maal uses item details or a clearly recognized product type.
+- Reports counts exceptions separately from receipts waiting for the bank. Check an uncertain match, revise its categories or unlink a previous decision on desktop or mobile.
+
 ## 2026-12-29 - Match a receipt when a charge posts
 
 - The [receipt API](RECEIPTS.md#one-time-approval-api) can now approve one pending Amazon purchase on one account. The Gmail worker retries without needing another email. Other purchases can stay in review.
