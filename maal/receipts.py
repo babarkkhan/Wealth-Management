@@ -86,6 +86,10 @@ def suggestion(store,title):
     if saved:
         return saved
     found={cat for cat,words in RULES if re.search(r'\b(?:'+words+r')\b',title,re.I)}
+    if re.search(r'\b(?:ipad|tablet)\b.{0,60}\bcase\b',title,re.I):
+        found.add('Personal shopping')
+    if found=={'Healthcare','Personal care'} and re.search(r'\bacne treatment\b',title,re.I):
+        return 'Healthcare'
     return next(iter(found)) if len(found)==1 else None
 
 
@@ -106,6 +110,112 @@ def parts(event):
     return amounts
 
 
+def verified(e):
+    return (e.get('message') and e.get('recipient_ok') and e.get('total') and e['currency']=='USD'
+            and not (e.get('hold') or e.get('ignored') or e.get('last4')))
+
+
+def nearby_charge(e,t):
+    return (t['kind']=='expense' and -Decimal(t['amount'])*100==e['total']
+            and -2<=(date.fromisoformat(t['date'])-date.fromisoformat(e['date'])).days<=10)
+
+
+def combined_rows(store,order,ships):
+    """Use actual shipment amounts when their contents and cents reconcile to one order."""
+    if (not 2<=len(ships)<=12 or not all(verified(s) for s in ships)
+            or not verified(dict(order,hold=order.get('hold') and not order.get('repeated_heading')))
+            or sum(s['total'] for s in ships)!=order['total']
+            or any(not 0<=(date.fromisoformat(s['date'])-date.fromisoformat(order['date'])).days<=10
+                   for s in ships)):
+        return
+    if not order['items']:
+        label=order.get('hint','')
+        cat=department(store,label)
+        if cat and all(not s['items'] and s.get('hint')==label for s in ships):
+            return [dict(title=label,category=cat,cents=s['total']) for s in ships]
+        return
+    def contents(items):
+        return Counter((i['title'],i['unit'],i['qty']) for i in items)
+    if contents(order['items'])!=contents(i for s in ships for i in s['items']):
+        return
+    rows=[]
+    for s in ships:
+        amounts=parts(s)
+        base=sum((i['unit'] or 0)*i['qty'] for i in s['items'])
+        if not amounts or not base<=s['total']<=base*1.15:
+            return
+        for item,n in zip(s['items'],amounts):
+            cat=suggestion(store,item['title'])
+            if not cat:
+                return
+            rows.append(dict(title=item['title'],category=cat,cents=n))
+    return rows
+
+
+def purchase_evidence(store,groups,group,tx,linked):
+    """Choose stronger order evidence only when the bank independently confirms it."""
+    orders=[e for e in group if e['kind']=='order']
+    ships=[e for e in group if e['kind']=='shipment']
+    if (len(orders)!=1 or not ships or len(group)!=1+len(ships)
+            or len({bool(e.get('second_recipient')) for e in group})>1
+            or any(e['id'] in linked or e.get('ignored') or e['id'] in store.get('prior_receipts',[]) for e in group)
+            or orders[0]['order'] in store.get('approved',{})):
+        return group
+    order=orders[0]
+    account=store['settings']['account']
+    def posting(e):
+        found=[t for t in tx if nearby_charge(e,t)]
+        if len(found)==1 and found[0]['account_id']==account:
+            return found[0]
+    t=posting(order)
+    if not t or t['id'] in store.get('links',{}):
+        return group
+    if len(ships)==1:
+        s=ships[0]
+        if not verified(s):
+            return group
+        if (order.get('summary_block') and order['hold'] and order['currency']=='USD'
+                and order['total']==s['total'] and s['date']>=order['date'] and nearby_charge(s,t)):
+            return [s]
+        # A single dispatch can contain two separately billed orders.
+        labels=[x.strip().casefold() for x in s.get('hint','').split(',')]
+        label=order.get('hint','').casefold()
+        if (len(set(labels))==len(labels)==2 and label in labels and verified(order)
+                and not order['items'] and department(store,label)
+                and 0<=(date.fromisoformat(s['date'])-date.fromisoformat(order['date'])).days<=4
+                and not any(nearby_charge(s,x) for x in tx)):
+            others=[g[0] for g in groups.values() if len(g)==1 and g[0]['kind']=='order'
+                    and bool(g[0].get('second_recipient'))==bool(order.get('second_recipient'))
+                    and verified(g[0]) and g[0]['date']==order['date'] and not g[0]['items']
+                    and g[0].get('hint','').casefold() in set(labels)-{label}
+                    and g[0]['total']+order['total']==s['total']]
+            if len(others)==1 and department(store,others[0]['hint'])==department(store,label):
+                other=posting(others[0])
+                if (other and other['id']!=t['id'] and other['date']==t['date']
+                        and (other['id'] not in store.get('links',{})
+                             or store['links'][other['id']]['event']==others[0]['id'])):
+                    return [dict(order,dispatch=[s['id']])]
+        return group
+    rows=combined_rows(store,order,ships)
+    if not rows:
+        return group
+    # A separate component charge is ambiguous unless another complete order
+    # and its shipment independently explain that exact posting.
+    for s in ships:
+        for part in tx:
+            if not nearby_charge(s,part):
+                continue
+            pairs=[g for g in groups.values() if len(g)==2 and {e['kind'] for e in g}=={'order','shipment'}
+                   and all(verified(e) and e['items'] and e['total']==s['total'] and nearby_charge(e,part) for e in g)
+                   and g[0]['items']==g[1]['items'] and g[0]['items']!=s['items']
+                   and any(e['kind']=='shipment' and e['date']==part['date'] for e in g)]
+            if (len(pairs)!=1 or posting(pairs[0][0])!=part or
+                    (part['id'] in store.get('links',{}) and
+                     store['links'][part['id']]['event'] not in {e['id'] for e in pairs[0]})):
+                return group
+    return [dict(order,hold=False,billed_rows=rows,dispatch=sorted(s['id'] for s in ships))]
+
+
 def propose(data):
     store=data.get('_receipts',{})
     links=store.get('links',{})
@@ -116,7 +226,13 @@ def propose(data):
     tx=list(eligible(data))
     counts=Counter()
     offers=[]
+    config=store.get('settings',{})
+    extended=config.get('auto') and config.get('extended')
+    evidence={}
     for group in groups.values():
+        if extended:
+            group=purchase_evidence(store,groups,group,tx,linked)
+        evidence[group[0]['order']]=group
         shipped=any(r['kind']=='shipment' for r in group)
         cancelled=any(r['kind']=='cancel' for r in group)
         for r in group:
@@ -133,6 +249,8 @@ def propose(data):
             nearby=[t for t in tx if t['id'] not in links and t['kind']==want and -2<=distance(t)<=30]
             nearby.sort(key=lambda t:abs(distance(t)))
             matches=[t for t in nearby if r['currency']=='USD' and abs(Decimal(t['amount']))*100==r['total']]
+            if extended and r['order'] not in store.get('approved',{}):
+                matches=[t for t in matches if distance(t)<=10]
             counts.update(t['id'] for t in matches)
             amounts=parts(r)
             for i,val in zip(rows,amounts):
@@ -152,7 +270,6 @@ def propose(data):
                 reason='Check item categories'
             offers.append(dict(**{**r,'items':rows},matches=[t['id'] for t in matches],
                                candidates=[t['id'] for t in nearby],reason=reason))
-    config=store.get('settings',{})
     indexed={t['id']:t for t in tx}
     for offer in offers:
         if len(offer['matches'])==1 and counts[offer['matches'][0]]>1:
@@ -162,7 +279,7 @@ def propose(data):
             if not offer['matches'] and same_purchase(store,offer,entry):
                 wait_for_posting(offer,30)
         elif config.get('auto') and config.get('extended'):
-            plan_purchase(store,offer,groups[offer['order']],indexed,counts)
+            plan_purchase(store,offer,evidence[offer['order']],indexed,counts)
     return sorted(offers,key=lambda r:r['date'],reverse=True)
 
 
@@ -201,8 +318,10 @@ def plan_purchase(store,r,group,tx,claims):
             return flag('Check partial or changed refund')
         rows=[dict(title=i['title'],category=i['category'],cents=int(-Decimal(i['amount'])*100))
               for i in link['rows']]
+    elif r.get('billed_rows'):
+        rows=r['billed_rows']
     else:
-        if not same_purchase(store,r,dict(event=r['id'],total=r['total'])):
+        if not same_purchase(store,r,dict(event=r['id'],total=r['total']),group):
             return flag('Check split shipments or different order totals')
         # Prefer itemized evidence even when the shipment only names a department.
         details=[e for e in group if e['items']]
@@ -217,6 +336,8 @@ def plan_purchase(store,r,group,tx,claims):
                 return flag('Check the item prices and adjustments')
             rows=[dict(title=i['title'],category=suggestion(store,i['title']),cents=n)
                   for i,n in zip(e['items'],amounts)]
+            if r['kind']=='order' and base!=r['total'] and len({row['category'] for row in rows})>1:
+                return flag('Verify the split when the shipments arrive')
             for hint in hints:
                 cat=department(store,hint)
                 if cat and any(row['category']!=cat for row in rows):
@@ -289,11 +410,13 @@ def allocate(data,values,auto=False):
     store.get('approved',{}).pop(event['order'],None)
 
 
-def same_purchase(store,r,approval):
+def same_purchase(store,r,approval,group=None):
     """Only an unchanged order or its single matching shipment can use an approval."""
-    group=[e for e in store['events'].values() if e['order']==r['order']]
+    if group is None:
+        group=[e for e in store['events'].values() if e['order']==r['order']]
     ids={e['id'] for e in group}
     return (approval['event'] in ids and len(group)==len({e['kind'] for e in group})
+            and len({bool(e.get('second_recipient')) for e in group})==1
             and not any(link['event'] in ids for link in store.get('links',{}).values())
             and all(e['kind'] in ('order','shipment') and e['currency']=='USD'
                     and e['total']==approval['total'] and e.get('message') and e.get('recipient_ok')
@@ -355,6 +478,8 @@ def automatic(data):
                 uid=r['matches'][0]
                 rows=[dict(i,id=uid) for i in r['allocation']]
                 allocate(data,dict(ids=[uid],event=r['id'],rows=rows),True)
+                if r.get('dispatch'):
+                    store['links'][uid]['dispatch']=r['dispatch']
                 count+=1
             continue
         if (r['kind']!='shipment' or not r.get('message') or r['reason']!='Confirm this purchase'
@@ -392,7 +517,10 @@ def ingest(data,events,*,allow_auto=True):
             link['cancel_warning']=True
         if added and link['automatic'] and original['kind']=='order':
             shipments=[e for e in existing.values() if e['order']==original['order'] and e['kind']=='shipment']
+            if link.get('dispatch')==sorted(e['id'] for e in shipments):
+                continue
             if len(shipments)>1 or any(e['total']!=original['total'] or e['currency']!='USD'
+                    or bool(e.get('second_recipient'))!=bool(original.get('second_recipient'))
                     or e.get('hold') or not e.get('recipient_ok') or e.get('last4')
                     or (e.get('hint') and original.get('hint') and e['hint'].casefold()!=original['hint'].casefold())
                     or (e['items'] and e['items']!=original['items']) for e in shipments):
@@ -421,12 +549,16 @@ def change(data,v):
             if links[uid]['event']==link['event']:
                 del links[uid]
         store['events'][link['event']]['hold']=True
+        store['events'][link['event']].pop('repeated_heading',None)
+        store['events'][link['event']].pop('summary_block',None)
         return
     if action=='ignore':
         event=store.get('events',{}).get(v.get('event'))
         if not event or any(l['event']==event['id'] for l in store.get('links',{}).values()):
             raise ValueError('Choose an unlinked receipt.')
         event.update(ignored=not event.get('ignored'),hold=True)
+        event.pop('repeated_heading',None)
+        event.pop('summary_block',None)
         store.get('approved',{}).pop(event['order'],None)
         return
     if action=='settings':
@@ -441,15 +573,29 @@ def change(data,v):
                                        not a.get('archived') and a['currency']=='USD'}:
             raise ValueError('Choose a visible USD account.')
         old=store.get('settings',{})
+        other=' '.join(str(v.get('second_recipient','')).split())
+        if other and (len(other)>120 or ' - ' not in recipient or ' - ' not in other
+                      or other.casefold()==recipient.casefold()
+                      or other.split(' - ')[0].casefold()!=recipient.split(' - ')[0].casefold()):
+            raise ValueError('Use the same recipient name with a different exact delivery location.')
         if old.get('recipient')!=recipient or old.get('sender')!=sender:
             store.pop('approved',None)
             for e in store.get('events',{}).values():
                 e['recipient_ok']=False
+                e.pop('summary_block',None)
+        elif old.get('second_recipient') and old['second_recipient']!=other:
+            for e in store.get('events',{}).values():
+                if e.get('second_recipient'):
+                    e['recipient_ok']=False
+                    e.pop('summary_block',None)
+                    store.get('approved',{}).pop(e['order'],None)
         extended=v.get('auto') is True and v.get('extended') is True
         if extended and (not old.get('extended') or account!=old.get('account')):
             store['prior_receipts']=list(store.get('events',{}))
         store['settings']=dict(recipient=recipient,account=account,sender=sender,auto=v.get('auto') is True,
                                extended=extended)
+        if other:
+            store['settings']['second_recipient']=other
         return
     raise ValueError('Unknown receipt action.')
 
@@ -521,6 +667,9 @@ def refresh_messages(data,batch):
                     continue
                 if old.get('hold'):
                     e['hold']=True
+                    for key in ('repeated_heading','summary_block'):
+                        if not old.get(key):
+                            e.pop(key,None)
                 events.pop(old['id'],None)
             fresh.append(e)
     ingest(data,fresh,allow_auto=False)

@@ -38,6 +38,21 @@ def google(path, *, params=None, token=None):
         conn.close()
 
 
+def parse_labeled(raw,uid,options):
+    def parse_for(recipient):
+        return amazon_mail.parse(raw,trusted=options.get('sender',''),recipient=recipient,
+                                 message=uid,many=True)
+    group=parse_for(options.get('recipient',''))
+    other=options.get('second_recipient')
+    if other and group and not any(e['recipient_ok'] or e.get('summary_block') for e in group):
+        alternate=parse_for(other)
+        if alternate and all(e['recipient_ok'] or e.get('summary_block') for e in alternate):
+            for e in alternate:
+                e['second_recipient']=True
+            return alternate
+    return group
+
+
 class Inbox:
     def __init__(self,vault,origin):
         self.vault=vault
@@ -100,8 +115,7 @@ class Inbox:
                         continue
                     try:
                         raw=base64.urlsafe_b64decode(msg['raw']+'===')
-                        batch[uid]=amazon_mail.parse(raw,trusted=options.get('sender',''),
-                            recipient=options.get('recipient',''),message=uid,many=True)
+                        batch[uid]=parse_labeled(raw,uid,options)
                     except (ValueError,KeyError,TypeError,RecursionError):
                         batch[uid]=None
                 if len(batch)>=40:

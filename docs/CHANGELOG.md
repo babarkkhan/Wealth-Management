@@ -1,5 +1,10 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-29 - Amazon orders across multiple shipments
+
+- Reconcile a combined charge from verified shipment totals and match separate charges when a combined email contains independent orders. Keep uncertain splits and duplicate charges in review.
+- Extended automatic matching now checks competing charges within its posting window. An optional second delivery location requires an exact recipient line.
+
 ## 2026-12-29 - Automatic Amazon categories
 
 - Turn on [automatic matching](RECEIPTS.md#automatic-matching) for new orders, shipments and full refunds on one payment account. Maal uses item details or a clearly recognized product type.

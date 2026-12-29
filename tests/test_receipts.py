@@ -243,6 +243,130 @@ def test_extended_review_exceptions(case):
     assert receipts.review_count(d)>0 and not d['_receipts'].get('links')
 
 
+def test_second_location_is_explicit_exact_and_revocable():
+    d=extended()
+    current=d['_receipts']['settings']
+    opts=dict(current,action='settings',recipient='Example - PRIMARY, ST')
+    with pytest.raises(ValueError):
+        receipts.change(d,dict(opts,second_recipient='Another - CITY, ST'))
+    receipts.change(d,opts)
+    assert not receipt_sync.parse_labeled(mail(),'msg',opts)[0]['recipient_ok']
+    receipts.change(d,dict(opts,second_recipient='Example - CITY, ST'))
+    e=receipt_sync.parse_labeled(mail(),'msg',d['_receipts']['settings'])[0]
+    assert e['recipient_ok'] and e['second_recipient']
+    assert receipts.ingest(copy.deepcopy(d),[e])['automatic']==1
+    receipts.ingest(d,[e],allow_auto=False)
+    receipts.change(d,opts)
+    assert not receipts.automatic(d)
+    assert not d['_receipts']['events'][e['id']]['recipient_ok']
+
+
+def parcels():
+    order=dict(event(),kind='order')
+    one=dict(order,kind='shipment',id='one',total=1001,items=order['items'][:1])
+    two=dict(order,kind='shipment',id='two',total=1100,items=order['items'][1:])
+    return [order,one,two]
+
+
+def test_itemized_dispatches_use_shipment_cents_and_never_relink():
+    d=extended()
+    order,one,two=parcels()
+    receipts.ingest(d,[order])
+    assert receipts.review_count(d)==1
+    assert not receipts.ingest(d,[two])['automatic']
+    assert receipts.ingest(d,[one])['automatic']==1
+    assert [r['amount'] for r in receipts.postings(d)]==['-11.00','-10.01']
+    assert not receipts.propose(d)
+    receipts.ingest(d,[dict(event(),order='other',id='another',total=100)])
+    assert not receipts.preview(d)['links']['p']['changed']
+    receipts.change(d,dict(action='unlink',id='p'))
+    assert not receipts.automatic(d)
+
+
+@pytest.mark.parametrize('problem',['penny','title','recipient','hold','component','double','cancel','manual'])
+def test_combined_order_guards(problem):
+    d=extended()
+    order,one,two=copy.deepcopy(parcels())
+    two['items']=copy.deepcopy(two['items'])
+    if problem=='penny':
+        two['total']-=1
+    if problem=='title':
+        two['items'][0]['title']='Other product'
+    if problem=='recipient':
+        one['recipient_ok']=False
+    if problem=='hold':
+        order['hold']=True
+    if problem in ('component','double'):
+        d['transactions'].append(dict(d['transactions'][0],id='p2',amount='-10.01' if problem=='component' else '-21.01'))
+    if problem=='cancel':
+        receipts.ingest(d,[dict(order,id='cancel',kind='cancel')])
+    if problem=='manual':
+        one['message']=None
+    assert not receipts.ingest(d,[order,one,two])['automatic']
+    assert receipts.review_count(d)>0
+
+
+def test_another_order_can_explain_an_apparent_component_charge():
+    d=extended()
+    order,one,two=parcels()
+    d['transactions'].append(dict(d['transactions'][0],id='other',amount='-11.00'))
+    separate=dict(two,id='other-order',kind='order',order='other',
+                  items=[dict(title='School supplies',unit=1100,qty=1)])
+    shipment=dict(separate,kind='shipment',date='2026-05-06',id='other-package')
+    assert receipts.ingest(d,[order,one,two,separate,shipment])['automatic']==2
+    assert d['_receipts']['links']['other']['event']=='other-package'
+    assert d['_receipts']['links']['p']['event']==order['id']
+    assert not receipts.automatic(d)
+
+
+def test_repeated_heading_does_not_release_a_payment_hold():
+    text=sample('Ordered').replace('* Protein','Example - CITY, ST\nOrder # 111-1234567-7654321\nView or edit order\n* Protein')
+    for extra in ('','Gift card','Split payment','Payment method'):
+        order=amazon_mail.extract(text.replace('Track package',extra+'\nTrack package'),
+                                  recipient='Example - CITY, ST',message='m')
+        assert order['hold']
+        d=extended()
+        assert bool(receipts.ingest(d,[order,*parcels()[1:]])['automatic'])==bool(not extra)
+
+
+def test_combined_confirmation_requires_independent_shipment():
+    text=sample('Ordered').split('* Paper')[0]+'Grand Total: 21.01 USD\n'
+    combined=text+'Example - CITY, ST\nOrder # 222-1234567-7654321\nView or edit order\nGrand Total: 8 USD'
+    group=amazon_mail.extract(combined,many=True,message='m',recipient='Example - CITY, ST')
+    assert all(e.get('summary_block') and e['hold'] for e in group)
+    d=extended()
+    assert not receipts.ingest(d,group)['automatic']
+    assert receipts.ingest(d,[event()])['automatic']==1
+    blocked=amazon_mail.extract(combined.replace('Example - CITY, ST','Other - CITY, ST',1),
+                                many=True,message='m',recipient='Example - CITY, ST')
+    assert not receipts.ingest(extended(),blocked+[event()])['automatic']
+
+
+def test_two_orders_one_dispatch():
+    first=dict(event(),kind='order',hint='Bedding',items=[])
+    other=dict(first,id='other',order='other',hint='Furniture',total=1500)
+    ship=dict(first,id='ship',kind='shipment',hint='Furniture, Bedding',total=3601)
+    d=extended()
+    d['transactions'].append(dict(d['transactions'][0],id='second',amount='-15.00'))
+    for bad in (dict(ship,total=3600),dict(ship,hint='Bedding, Tools'),dict(ship,recipient_ok=False)):
+        trial=copy.deepcopy(d)
+        receipts.ingest(trial,[first,other,bad])
+        assert 'p' not in trial['_receipts']['links']
+    assert receipts.ingest(d,[first,other,ship])['automatic']==2
+    assert not receipts.review_count(d)
+
+
+def test_extended_date_conflicts_and_specific_products():
+    for days,expected in [(10,0),(11,1),(17,1)]:
+        d=extended()
+        d['transactions'].append(dict(d['transactions'][0],id='repeat',date=f'2026-05-{5+days}'))
+        assert receipts.ingest(d,[event()])['automatic']==expected
+        assert 'repeat' not in d['_receipts'].get('links',{})
+    assert receipts.suggestion({},'Tablet protective folding case')=='Personal shopping'
+    assert receipts.suggestion({},'Acne treatment gel for skin care')=='Healthcare'
+    assert not receipts.department({},'Skin care and Apparel')
+
+
 def waiting():
     d=fixture()
     d['_receipts']['settings'].update(auto=False,account='')

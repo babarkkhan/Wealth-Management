@@ -66,6 +66,7 @@ function receiptDrawer(t){
     <small>${esc(status())} · ${c.skipped} skipped</small>
     <form id="rc-options"><label>Trusted forwarder<input type="email" name="sender" placeholder="Optional for direct Amazon mail" value="${esc(s.sender||'')}"></label>
     <label>Exact recipient line from the receipt<input name="recipient" placeholder="First name - CITY, ST" value="${esc(s.recipient||'')}"></label>
+    <label>Second delivery location (optional)<input name="second_recipient" placeholder="Same name - OTHER CITY, ST" value="${esc(s.second_recipient||'')}" maxlength="120"></label>
     <label>Payment account<select name="account"><option value="">Review only</option>${state.accounts.filter(a=>reportAccount(a)&&a.currency==='USD').map(a=>`<option value="${esc(a.id)}" ${s.account===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
     <label>Automatic matching<select name="mode">
     <option value="off">Review every receipt</option>

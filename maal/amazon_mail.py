@@ -99,6 +99,10 @@ def extract(content,sender='',subject='',stamp='',message=None,recipient='',*,ma
         if len(blocks)!=len(ids) or {b[1] for b in blocks}!=ids:
             return None
         events=[]
+        # A combined confirmation is only supporting evidence. Every order
+        # needs its own independently verified shipment before automation.
+        clean=not re.search(r'(?i)gift card|promotional credit|payment method|split payment|card ending',text)
+        repeated_owner=bool(recipient and sum(x.casefold()==recipient.casefold() for x in lines)==len(blocks))
         for i,b in enumerate(blocks):
             end=blocks[i+1].start() if i+1<len(blocks) else len(text)
             segment=text[b.start():end]
@@ -108,6 +112,8 @@ def extract(content,sender='',subject='',stamp='',message=None,recipient='',*,ma
             if not event or event['order']!=b[1] or not event['total'] or event['hold']:
                 return None
             event['hold']=True
+            if message and clean and repeated_owner and not event.get('last4') and not event['items']:
+                event['summary_block']=True
             events.append(event)
         return events
     if not kind or len(ids)!=1:
@@ -172,11 +178,17 @@ def extract(content,sender='',subject='',stamp='',message=None,recipient='',*,ma
         return None
     mark=' '.join(recipient.casefold().split())
     owner=bool(mark and any(line.casefold()==mark for line in lines))
-    special=bool(re.search(r'(?i)gift card|promotional credit|payment method|split payment',body)) or body.count(order)>1
+    special=bool(re.search(r'(?i)gift card|promotional credit|payment method|split payment',body))
+    repeated=body.count(order)>1
     card=re.search(r'(?i)\b(?:visa|mastercard|amex|card)\s+(?:ending (?:in )?|\*+)(\d{4})\b',body)
     event=dict(kind=kind,order=order,date=when.isoformat(),currency=currency,total=total,items=items,
                recipient_ok=owner,last4=card[1] if card else '',message=message,
                hold=special or len(totals)>1 or len(items)!=len(re.findall(r'(?i)\b(?:quantity|qty)\s*:?\s*\d+',section)))
+    if repeated:
+        if (kind=='order' and message and owner and not event['hold'] and not card and items
+                and body.count(order)==sum(x.casefold()==mark for x in lines)==len(items)):
+            event['repeated_heading']=True
+        event['hold']=True
     if not items and kind in ('order','shipment'):
         # Category-only notifications can supply a review hint, never a price.
         hint=re.fullmatch(r'(?:ordered|shipped)\s*:?\s*\d{1,3}\s+(?:items?:\s*(.{2,100})|(.{2,80})\s+items?)',subject.strip(),re.I)

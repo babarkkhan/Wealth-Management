@@ -51,11 +51,15 @@ Existing external apps cannot switch to Personal mode. While the previous connec
 
 In **Reports → Amazon receipts → Gmail settings**, choose a payment account, choose a mode and save.
 
+If you use a second delivery location, enter the complete second recipient line from a trusted receipt. The name must match the primary name. Only the exact location entered qualifies. Leave it blank to keep other locations in review.
+
 - **Review every receipt** keeps general automation off. One-time approvals still run.
 - **Itemized shipments only** requires recognized products, a unique exact charge within four days and a Household purchases posting.
 - **Clear orders, shipments and full refunds** processes new receipts. A confirmed recipient and one uncontested, exact posted Amazon transaction on the selected account are required. The bank date can be two days before through ten days after the email date.
 
 Maal uses saved product choices and local category rules. When item prices are missing, an exact, recognized subject label can classify the entire charge. A full refund with one matching, linked purchase reverses the same categories. Manual category edits, conflicting evidence, split payments, partial refunds and unclear products require review.
+
+For several shipments on one charge, Maal checks that the shipment totals add up exactly and that their contents agree with the order. It uses the shipment amounts for the split. Separate charges in one delivery can qualify when both orders have distinct bank amounts, matching dates and compatible product labels. A combined confirmation with separate order numbers requires an independently verified shipment for each automatic match. A repeated amount inside the matching window still needs review. Older matches and manual holds stay intact.
 
 **Waiting for sync** holds clear receipts until the bank posts. Each complete Gmail check retries even without new mail. Check **Needs review** for exceptions, including a missing posting after the matching window. **Linked orders** lets you inspect or undo matches. A later shipment that conflicts with an automatically linked order triggers review. Unsupported emails are counted in Gmail settings.
 
@@ -77,7 +81,7 @@ A successful match uses up the approval. You can unlink it in Reports. It create
 
 ## Limits
 
-The first parser targets English Amazon confirmations with an order number, quantities and monetary amounts. It uses the original message date. A shipment takes priority over the order summary. Cancellations block automatic matches when known. Delivery messages add no purchase. Repeated message IDs and duplicate receipt events are skipped. For identical shipments or combined charges, check the bank posting and enter the verified item breakdown manually. Use the existing receipt for the combined charge and ignore the redundant evidence.
+The parser targets English Amazon confirmations with an order number and monetary amounts. It uses the original message date. Shipment evidence takes priority unless the bank billed the order as a whole and the shipments reconcile. Cancellations block automatic matches when known. Delivery messages add no purchase. Repeated message IDs and duplicate receipt events are skipped. For unresolved combined charges, check the bank posting and enter the verified item breakdown manually. Use the existing receipt for the combined charge and ignore redundant evidence.
 
 The suggested split distributes the difference between listed prices and the total proportionally, with spare cents assigned by largest remainder. This is an estimate of the allocation. Check gift cards, credits, taxes and discounts. Foreign currency receipts require manual USD allocations. Unsupported or missing receipts leave existing categories in effect. Maal keeps structured evidence, product titles and message references in encrypted storage. It discards raw email bodies. Product names and order references are private.
 
