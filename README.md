@@ -2,6 +2,8 @@
 
 [Amazon receipts](docs/RECEIPTS.md) let you split a card charge across products and categories. Import downloaded emails or sync a dedicated Gmail label using read-only access. For a single owner, Google Personal mode avoids weekly testing renewals. Recheck earlier emails after parser upgrades.
 
+Use the [one-time approval API](docs/RECEIPTS.md#one-time-approval-api) to match a verified receipt when its bank charge posts, while keeping other receipts in review.
+
 Maal is a self-hosted household finance app. Bring bank activity, statements and investment records into one ledger. See where your money went, compare spending with your monthly budget and check how long your cash would cover essential bills after paying off your cards.
 
 Run Maal on your computer with one owner login and encrypted storage. Start with an empty workspace and [try a small CSV](examples/activity.csv), or connect your own **SimpleFIN Bridge** account for read-only bank sync. Manual imports work without a subscription.

@@ -125,8 +125,10 @@ class Inbox:
             current=self.vault.report_snapshot()
             if batch or pending:
                 self.vault.mutate(current['revision'],save)
-            elif not page and options.get('auto'):
-                trial=dict(current,_receipts={**current['_receipts'],'links':dict(current['_receipts'].get('links',{}))})
+            elif not page and (options.get('auto') or current.get('_receipts',{}).get('approved')):
+                store=current['_receipts']
+                trial=dict(current,_receipts={**store,'links':dict(store.get('links',{})),
+                                             'approved':dict(store.get('approved',{}))})
                 if receipts.automatic(trial):
                     self.vault.mutate(current['revision'],receipts.automatic)
             seen_now=self.vault.report_snapshot().get('_receipts',{}).get('seen',{})

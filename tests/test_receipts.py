@@ -145,6 +145,83 @@ def test_partial_refund_and_split():
     assert list(d['_receipts']['links'])==['refund']
 
 
+def waiting():
+    d=fixture()
+    d['_receipts']['settings'].update(auto=False,account='')
+    t=d['transactions'].pop()
+    order=dict(event(),kind='order',items=[],hint='Books')
+    receipts.ingest(d,[order])
+    receipts.change(d,dict(action='approve',event=order['id'],account='a',category='Education'))
+    return d,t,order
+
+
+def test_one_time_shipment():
+    d,t,order=waiting()
+    d['transactions'].append(t)
+    other=dict(t,id='else',amount='-12.00')
+    d['transactions'].append(other)
+    other_receipt=dict(event(),order='other',id='else',total=1200)
+    ship=dict(order,kind='shipment',message='msg2',id='parcel')
+    assert receipts.ingest(d,[ship,other_receipt])['automatic']==1
+    view=receipts.preview(d)
+    assert not view['approved'] and not view['settings']['auto']
+    assert list(view['links'])==['p'] and view['links']['p']['receipt']==ship
+    assert view['links']['p']['rows']==[dict(title='Books',category='Education',amount='-21.01')]
+    assert t['category']=='Household purchases' and receipts.automatic(d)==0
+    receipts.change(d,dict(action='unlink',id='p'))
+    assert not receipts.automatic(d)
+
+
+@pytest.mark.parametrize('case',['duplicate','competing','wrong_card','changed','split','cancel',
+                                 'refund','hold','recipient','foreign','late','edited','revoke','ignore'])
+def test_pending_safety(case):
+    d,t,order=waiting()
+    d['transactions'].append(t)
+    store=d['_receipts']
+    if case=='duplicate':
+        d['transactions'].append(dict(t,id='second'))
+    if case=='wrong_card':
+        d['accounts'].append(dict(d['accounts'][0],id='x'))
+        t['account_id']='x'
+    if case=='late':
+        t['date']='2026-06-15'
+    if case=='edited':
+        t['classification_source']='Manually classified'
+    if case in ('revoke','ignore'):
+        receipts.change(d,dict(action=case,event=order['id']))
+        assert not store['approved']
+    ship=dict(order,kind='shipment',id='new')
+    changes={'competing':dict(order='other'),'changed':dict(total=1200),'cancel':dict(kind='cancel'),
+             'refund':dict(kind='refund'),'hold':dict(hold=True),'recipient':dict(recipient_ok=False),
+             'foreign':dict(currency='EUR')}
+    if case in changes:
+        ship.update(changes[case])
+    if case=='split':
+        store['events']['extra']=dict(ship,id='extra',total=501)
+    assert not receipts.ingest(d,[ship])['automatic']
+    assert not store.get('links')
+
+
+def test_approved_poll_without_new_mail(tmp_path,monkeypatch):
+    d,t,order=waiting()
+    v=vault.Vault(tmp_path/'test.enc',bytes(32),0)
+    v.mutate(0,lambda state:state.update(d))
+    inbox=receipt_sync.Inbox(v,'https://example.test')
+    inbox.keys.mutate(0,lambda k:k.update(grant={'refresh_token':'sample'}))
+    responses=dict(token=dict(access_token='sample'),labels=dict(labels=[dict(name=receipt_sync.LABEL,id='label')]),
+                   messages={})
+    monkeypatch.setattr(receipt_sync,'google',lambda path,**kw:responses[path])
+    inbox.tick()
+    assert v.read()['revision']==1
+    v.mutate(1,lambda state:state['transactions'].append(t))
+    inbox.tick()
+    inbox.tick()
+    final=v.read()
+    assert final['revision']==3 and not inbox.message
+    assert not final['_receipts']['approved'] and final['_receipts']['links']['p']['automatic']
+    assert list(receipts.postings(final))[0]['category']=='Education'
+
+
 def test_read_only_poll_and_replay(tmp_path,monkeypatch):
     v=vault.Vault(tmp_path/'test.enc',bytes(32),0)
     v.mutate(0,lambda d:d.update(fixture()))

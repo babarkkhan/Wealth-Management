@@ -53,6 +53,16 @@ Existing external apps cannot switch to Personal mode. While the previous connec
 
 Choose **Gmail settings → Recheck label** after a parser update. Maal reads up to 40 labeled messages per pass. Use **Sync now** until the history queue clears or wait for scheduled checks. Rechecks preserve ignored and linked records. Keep auto-allocation off for review. An order email with distinct order numbers needs an explicit total in each block. Category descriptions from the subject are review hints only. A receipt without item prices requires manual verification.
 
+## One-time approval API
+
+If a verified Gmail order or shipment has a product hint and a USD total but the payment has yet to post, you can choose one category for the entire purchase. This is an API feature. The general automatic allocation switch can stay off.
+
+1. Use the signed-in app session and read `GET /api/receipts`. Choose an offer with an empty `matches` list, a verified recipient and a `hint`. Check the order details yourself before approving. Choose a category from `choices` and a visible USD account ID from the account list.
+2. Use the same JSON request, CSRF token and current `If-Match` revision as other edits. Send `POST /api/receipts` with `{"action":"approve","event":"<offer id>","account":"<account id>","category":"<category>"}`. Read `approved` on the next GET to verify. Send `{"action":"revoke","event":"<offer id>"}` to withdraw approval before matching.
+3. Leave Gmail sync connected. Every complete receipt check retries pending approvals, even when no mail arrived. Maal requires exactly one eligible posted Amazon expense on the selected account for the exact amount from two days before through 30 days after the receipt. One matching shipment may supersede its order. A cancellation, refund notice, split shipment, competing receipt or ambiguous charge stops the match.
+
+A successful match uses up the approval. You can unlink it in Reports. It creates no posting or product rule. Manual receipt allocation or ignoring an order also clears the approval.
+
 ## Limits
 
 The first parser targets English Amazon confirmations with an order number, quantities and monetary amounts. It uses the original message date. A shipment takes priority over the order summary. Cancellations block automatic matches when known. Delivery messages add no purchase. Repeated message IDs and duplicate receipt events are skipped. For identical shipments or combined charges, check the bank posting and enter the verified item breakdown manually. Use the existing receipt for the combined charge and ignore the redundant evidence.

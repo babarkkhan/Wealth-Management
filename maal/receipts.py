@@ -176,16 +176,70 @@ def allocate(data,values,auto=False):
         if not buckets[uid] or sum(Decimal(i['amount']) for i in buckets[uid])!=Decimal(t['amount']):
             raise ValueError('Item totals must match each bank record exactly.')
         links[uid]=dict(event=event['id'],tag=tag(t),rows=buckets[uid],automatic=auto)
+    store.get('approved',{}).pop(event['order'],None)
+
+
+def same_purchase(store,r,approval):
+    """Only an unchanged order or its single matching shipment can use an approval."""
+    group=[e for e in store['events'].values() if e['order']==r['order']]
+    ids={e['id'] for e in group}
+    return (approval['event'] in ids and len(group)==len({e['kind'] for e in group})
+            and not any(link['event'] in ids for link in store.get('links',{}).values())
+            and all(e['kind'] in ('order','shipment') and e['currency']=='USD'
+                    and e['total']==approval['total'] and e.get('message') and e.get('recipient_ok')
+                    and not (e.get('last4') or e.get('hold') or e.get('ignored')) for e in group))
+
+
+def approve(data,v):
+    store=data['_receipts']
+    r=next((e for e in propose(data) if e['id']==v.get('event')),None)
+    if (not r or not store.get('settings',{}).get('recipient') or not r.get('hint')
+            or not 0<(r['total'] or 0)<100_000_000 or r['matches']
+            or v.get('category') not in CHOICES
+            or not any(a['id']==v.get('account') and a['currency']=='USD'
+                       and not a.get('hidden') and not a.get('archived') for a in data['accounts'])):
+        raise ValueError('Choose a pending receipt, a visible USD account and a category.')
+    entry=dict(event=r['id'],total=r['total'],account=v['account'],category=v['category'],title=r['hint'])
+    if not same_purchase(store,r,entry):
+        raise ValueError('Verify the order and payment details manually.')
+    store.setdefault('approved',{})[r['order']]=entry
+
+
+def match_approved(data,r,entry,tx,claims):
+    store=data['_receipts']
+    if (len(r['matches'])!=1 or claims[r['matches'][0]]!=1 or not same_purchase(store,r,entry)
+            or (r.get('hint') and r['hint'].casefold()!=entry['title'].casefold())):
+        return False
+    t=tx[r['matches'][0]]
+    original=store['events'][entry['event']]
+    if (t['account_id']!=entry['account'] or t['kind']!='expense'
+            or Decimal(t['amount'])*100!=-entry['total']
+            or t['category'] not in ('Household purchases',entry['category'])
+            or t.get('classification_source')=='Manually classified' or t.get('budget_detail')
+            or not re.search(r'\b(?:amazon(?:\.com)?|amzn)(?=[\s*]|$)',t['description'],re.I)
+            or not -2<=(date.fromisoformat(t['date'])-date.fromisoformat(original['date'])).days<=30):
+        return False
+    row=dict(id=t['id'],title=entry['title'],category=entry['category'],cents=entry['total'])
+    allocate(data,dict(ids=[t['id']],event=r['id'],rows=[row]),True)
+    return True
 
 
 def automatic(data):
     store=data.get('_receipts',{})
     config=store.get('settings',{})
-    if not config.get('auto') or not config.get('recipient'):
+    approved=dict(store.get('approved',{}))
+    if not (config.get('auto') or approved) or not config.get('recipient'):
         return 0
     tx={t['id']:t for t in eligible(data)}
     count=0
-    for r in propose(data):
+    offers=propose(data)
+    claims=Counter(uid for offer in offers for uid in offer['matches'])
+    for r in offers:
+        if r['order'] in approved:
+            count+=match_approved(data,r,approved[r['order']],tx,claims)
+            continue
+        if not config.get('auto'):
+            continue
         if (r['kind']!='shipment' or not r.get('message') or r['reason']!='Confirm this purchase'
                 or not r['items'] or any(not i.get('cents') for i in r['items'])
                 or r.get('hold') or not r.get('recipient_ok') or r.get('last4')):
@@ -224,6 +278,13 @@ def ingest(data,events,*,allow_auto=True):
 def change(data,v):
     store=data.setdefault('_receipts',{})
     action=v.get('action')
+    if action=='approve':
+        return approve(data,v)
+    if action=='revoke':
+        order=store.get('events',{}).get(v.get('event'),{}).get('order')
+        if not store.get('approved',{}).pop(order,None):
+            raise ValueError('Choose a pending approval.')
+        return
     if action=='apply':
         return allocate(data,v)
     if action=='unlink':
@@ -241,6 +302,7 @@ def change(data,v):
         if not event or any(l['event']==event['id'] for l in store.get('links',{}).values()):
             raise ValueError('Choose an unlinked receipt.')
         event.update(ignored=not event.get('ignored'),hold=True)
+        store.get('approved',{}).pop(event['order'],None)
         return
     if action=='settings':
         account=v.get('account','')
@@ -255,6 +317,7 @@ def change(data,v):
             raise ValueError('Choose a visible USD account.')
         old=store.get('settings',{})
         if old.get('recipient')!=recipient or old.get('sender')!=sender:
+            store.pop('approved',None)
             for e in store.get('events',{}).values():
                 e['recipient_ok']=False
         store['settings']=dict(recipient=recipient,account=account,sender=sender,auto=v.get('auto') is True)
@@ -272,6 +335,7 @@ def preview(data):
                     cancelled=l.get('cancel_warning',False),stale=not active(t,l))
            for t in tx if (l:=linked.get(t['id']))}
     return dict(offers=propose(data),links=links,transactions=sorted(ids),choices=CHOICES,
+                approved=store.get('approved',{}),
                 ignored=[e for e in events.values() if e.get('ignored')],
                 cancelled=sum(e['kind']=='cancel' for e in events.values()),
                 settings=store.get('settings',{}))

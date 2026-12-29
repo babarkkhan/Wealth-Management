@@ -1,5 +1,10 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-29 - Match a receipt when a charge posts
+
+- The [receipt API](RECEIPTS.md#one-time-approval-api) can now approve one pending Amazon purchase on one account. The Gmail worker retries without needing another email. Other purchases can stay in review.
+- Multiple charges, competing receipts, cancellations and split shipments still require review. Undoing a link leaves it unlinked.
+
 ## 2026-12-29 - Receipt recovery and personal Gmail connections
 
 - Read whole prices, one-decimal totals and tiny rounding differences in Amazon emails. Separate orders when each has its own number and total.
