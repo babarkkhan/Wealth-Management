@@ -283,19 +283,44 @@ def import_messages(data,values):
     if not isinstance(files,list) or not 1<=len(files)<=24:
         raise ValueError('Choose up to 24 emails.')
     events=[]
-    for encoded in files:
+    skipped=[]
+    for index,encoded in enumerate(files):
         try:
             raw=base64.b64decode(encoded,validate=True)
             if not re.search(rb'(?im)^(?:mime-version|content-type|subject|from):',raw[:2000]) or raw.lstrip().startswith(b'---'):
-                event=amazon_mail.extract(raw.decode())
+                batch=amazon_mail.extract(raw.decode(),many=True)
             else:
-                event=amazon_mail.parse(raw)
+                batch=amazon_mail.parse(raw,many=True)
         except Exception:
-            event=None
-        events.append(event)
+            batch=None
+        if batch:
+            events.extend(batch)
+        else:
+            skipped.append(index)
     result=ingest(data,events,allow_auto=False)
-    return dict(result,skipped=[i for i,e in enumerate(events) if not e],
-                repeated=sum(bool(e) for e in events)-result['added'])
+    return dict(result,skipped=skipped,repeated=len(events)-result['added'])
+
+
+def refresh_messages(data,batch):
+    """Replace matching Gmail evidence only. Preserve manual decisions and links."""
+    store=data.setdefault('_receipts',{})
+    events=store.setdefault('events',{})
+    linked={link['event'] for link in store.get('links',{}).values()}
+    prior={(e['message'],e['order'],e['kind']):e for e in events.values() if e.get('message')}
+    fresh=[]
+    for uid,group in batch.items():
+        for e in group or ():
+            old=prior.get((uid,e['order'],e['kind']))
+            if old:
+                if old['id'] in linked or old.get('ignored'):
+                    continue
+                if (old['items'] and not e['items']) or (old['total'] and not e['total']):
+                    continue
+                if old.get('hold'):
+                    e['hold']=True
+                events.pop(old['id'],None)
+            fresh.append(e)
+    ingest(data,fresh,allow_auto=False)
 
 
 def register(app,vault,mutate,body,demo,origin):

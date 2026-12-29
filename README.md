@@ -1,6 +1,6 @@
 # Wealth Management - Maal
 
-[Amazon receipts](docs/RECEIPTS.md) let you split a card charge across products and categories. Start with downloaded emails or connect a dedicated Gmail label for optional read-only sync.
+[Amazon receipts](docs/RECEIPTS.md) let you split a card charge across products and categories. Import downloaded emails or sync a dedicated Gmail label using read-only access. For a single owner, Google Personal mode avoids weekly testing renewals. Recheck earlier emails after parser upgrades.
 
 Maal is a self-hosted household finance app. Bring bank activity, statements and investment records into one ledger. See where your money went, compare spending with your monthly budget and check how long your cash would cover essential bills after paying off your cards.
 

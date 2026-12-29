@@ -170,6 +170,38 @@ def test_read_only_poll_and_replay(tmp_path,monkeypatch):
     assert len(v.read()['transactions'])==1
 
 
+def test_recheck_all_pages_and_retry_counts(tmp_path,monkeypatch):
+    v=vault.Vault(tmp_path/'test.enc',bytes(32),0)
+    d=fixture()
+    ids=[f'msg{i}' for i in range(75)]
+    d['_receipts'].update(seen=dict.fromkeys(ids,False),recheck=ids)
+    v.mutate(0,lambda state:state.update(d))
+    inbox=receipt_sync.Inbox(v,'https://example.test')
+    inbox.keys.mutate(0,lambda a:a.update(grant={'refresh_token':'sample'},skipped=75))
+    encoded=base64.urlsafe_b64encode(mail()).decode()
+    reads=[]
+    def fetch(path,**kwargs):
+        if path=='token':
+            return dict(access_token='sample')
+        if path=='labels':
+            return dict(labels=[dict(name=receipt_sync.LABEL,id='label')])
+        if path=='messages':
+            if kwargs['params'].get('pageToken'):
+                return dict(messages=[dict(id=k) for k in ids[50:]])
+            return dict(messages=[dict(id=k) for k in ids[:50]],nextPageToken='second')
+        reads.append(path)
+        return dict(labelIds=['label'],raw=encoded)
+    monkeypatch.setattr(receipt_sync,'google',fetch)
+    for count in (35,0):
+        inbox.tick()
+        assert not inbox.message
+        status=inbox.status({})
+        assert status['skipped']==count and status['more']==bool(count)
+        assert not v.read()['_receipts'].get('links')
+    inbox.tick()
+    assert len(reads)==75 and len(v.read()['_receipts']['events'])==1
+
+
 def test_manual_import_never_auto_applies_and_handles_unknown_mail():
     d=fixture()
     encoded=base64.b64encode(mail()).decode()
@@ -210,3 +242,86 @@ def test_consent_state_and_disconnect(tmp_path,monkeypatch):
             inbox.finish()
         inbox.disconnect()
         assert not inbox.status({})['connected']
+
+
+def test_price_precision_and_repeated_headers():
+    text=sample().replace('5.00 USD','5 USD').replace('21.01 USD','21.0 USD')
+    for value in ('21','21.0','21.00','21.00'+'0'*10+'1','20.'+'9'*14):
+        result=amazon_mail.extract(text.replace('21.0 USD',value+' USD'))
+        assert result['total']==2100 and result['items'][0]['unit']==500
+    for value in ('21.005','21.235','21.0.3','21'):
+        assert amazon_mail.extract(text.replace('21.0 USD',value+(' USD' if '.' in value else '')))['total'] is None
+    text=text.replace('* Protein','Arriving Friday\nOrder # 111-1234567-7654321\nView or edit order\n* Protein')
+    result=amazon_mail.extract(text)
+    assert result['hold'] and [i['title'] for i in result['items']]==['Paper towels','Protein bars']
+
+
+def test_distinct_orders_and_subject_only():
+    text=sample('Ordered').split('* Paper')[0]+'Grand Total:\n21.1 USD\n'
+    combined=text+'Order #\n222-1234567-7654321\nView or edit order\nGrand Total:\n8 USD'
+    group=amazon_mail.extract(combined,many=True)
+    assert [e['total'] for e in group]==[2110,800]
+    assert all(e['hold'] and not e['items'] and not e['recipient_ok'] for e in group)
+    assert amazon_mail.extract(combined.replace('8 USD',''),many=True) is None
+    assert amazon_mail.extract(combined.replace('Ordered','Shipped'),many=True) is None
+    f=base64.b64encode(combined.encode()).decode()
+    assert receipts.import_messages(fixture(),dict(files=[f,'invalid']))==dict(added=2,automatic=0,skipped=[1],repeated=0)
+    for subject in ('Shipped 2 items: Home supplies','Ordered: 2 Home supplies items'):
+        e=amazon_mail.extract(text.replace('Ordered: household items',subject))
+        assert e['hint']=='Home supplies' and not e['items'] and not receipts.parts(e)
+
+
+def test_recheck_enriches_once_and_protects_review():
+    d=fixture()
+    old=dict(event(),id='old',items=[],hold=True)
+    receipts.ingest(d,[old],allow_auto=False)
+    for _ in range(2):
+        receipts.refresh_messages(d,{'msg1':[event()]})
+    e,=d['_receipts']['events'].values()
+    assert e['items'] and e['hold'] and not receipts.automatic(d)
+    for flag in ('ignored','linked'):
+        other=fixture()
+        receipts.ingest(other,[event()],allow_auto=flag=='linked')
+        if flag=='ignored':
+            receipts.change(other,dict(action='ignore',event=event()['id']))
+        before=copy.deepcopy(other)
+        receipts.refresh_messages(other,{'msg1':[dict(event(),id='new')]})
+        assert other==before
+
+
+def test_replace_client_requires_same_mailbox_and_refresh(tmp_path,monkeypatch):
+    from flask import Flask,session
+    app=Flask(__name__)
+    app.secret_key='test'
+    inbox=receipt_sync.Inbox(vault.Vault(tmp_path/'test.enc',bytes(32),0),'https://example.test')
+    prior=dict(client_id='first-app.apps.googleusercontent.com',refresh_token='old')
+    inbox.keys.mutate(0,lambda d:d.update(grant=prior))
+    revoked=[]
+    def fake(path,**kw):
+        if path=='token':
+            if 'code' in kw['params']:
+                return dict(scope=receipt_sync.SCOPE,refresh_token='new')
+            return dict(access_token=kw['params']['refresh_token'])
+        if path=='profile':
+            return dict(emailAddress='other@example.test' if wrong and kw['token']=='new' else 'owner@example.test')
+        if path=='labels':
+            return dict(labels=[dict(name=receipt_sync.LABEL)])
+        assert path=='revoke'
+        revoked.append(kw['params']['token'])
+    monkeypatch.setattr(receipt_sync,'google',fake)
+    client=dict(client='second-app.apps.googleusercontent.com',secret='example-only')
+    for wrong in (True,False):
+        with app.test_request_context('/'):
+            with pytest.raises(ValueError):
+                inbox.begin(client)
+            inbox.begin(dict(client,replace=True))
+            state=session['receipt_state']
+        with app.test_request_context('/?code=test&state='+state):
+            session['receipt_state']=state
+            if wrong:
+                with pytest.raises(ValueError):
+                    inbox.finish()
+                assert inbox.keys.read()['grant']==prior and not revoked
+            else:
+                inbox.finish()
+                assert inbox.keys.read()['grant']['client_id']==client['client'] and revoked==['old']

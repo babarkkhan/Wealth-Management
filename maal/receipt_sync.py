@@ -53,7 +53,7 @@ class Inbox:
         auth=self.keys.report_snapshot()
         return dict(connected=bool(auth.get('grant')),last=auth.get('last'),error=self.message,
                     callback=self.callback,label=LABEL,skipped=auth.get('skipped',0),
-                    processing=self.lock.locked(),more=bool(auth.get('page')))
+                    processing=self.lock.locked(),more=bool(auth.get('page') or auth.get('more')))
 
     def start(self):
         def worker():
@@ -80,6 +80,7 @@ class Inbox:
             data=self.vault.report_snapshot()
             options=data.get('_receipts',{}).get('settings',{})
             seen=data.get('_receipts',{}).get('seen',{})
+            pending=set(data.get('_receipts',{}).get('recheck',[]))
             batch={}
             page=auth.get('page')
             # Always check the newest page, then resume a bounded history scan.
@@ -90,7 +91,7 @@ class Inbox:
                 response=google('messages',token=token,params=params)
                 for row in response.get('messages',[]):
                     uid=row['id']
-                    if uid in seen or uid in batch or not re.fullmatch('[a-zA-Z0-9_-]{1,80}',uid):
+                    if (uid in seen and uid not in pending) or uid in batch or not re.fullmatch('[a-zA-Z0-9_-]{1,80}',uid):
                         continue
                     if len(batch)>=40:
                         break
@@ -100,7 +101,7 @@ class Inbox:
                     try:
                         raw=base64.urlsafe_b64decode(msg['raw']+'===')
                         batch[uid]=amazon_mail.parse(raw,trusted=options.get('sender',''),
-                            recipient=options.get('recipient',''),message=uid)
+                            recipient=options.get('recipient',''),message=uid,many=True)
                     except (ValueError,KeyError,TypeError,RecursionError):
                         batch[uid]=None
                 if len(batch)>=40:
@@ -114,16 +115,23 @@ class Inbox:
                 if options!=store.get('settings',{}):
                     raise ValueError('Receipt settings changed.')
                 store.setdefault('seen',{}).update({uid:bool(e) for uid,e in batch.items()})
-                receipts.ingest(d,batch.values(),allow_auto=not page and len(batch)<40)
+                if pending:
+                    receipts.refresh_messages(d,batch)
+                    # Never revisit an email that is no longer in the label.
+                    store['recheck']=sorted(pending-batch.keys()) if page or len(batch)>=40 else []
+                else:
+                    receipts.ingest(d,[e for group in batch.values() for e in (group or [])],
+                                    allow_auto=not page and len(batch)<40)
             current=self.vault.report_snapshot()
-            if batch:
+            if batch or pending:
                 self.vault.mutate(current['revision'],save)
             elif not page and options.get('auto'):
                 trial=dict(current,_receipts={**current['_receipts'],'links':dict(current['_receipts'].get('links',{}))})
                 if receipts.automatic(trial):
                     self.vault.mutate(current['revision'],receipts.automatic)
+            seen_now=self.vault.report_snapshot().get('_receipts',{}).get('seen',{})
             self.keys.mutate(auth['revision'],lambda k:k.update(last=int(time.time()),page=page,
-                             skipped=auth.get('skipped',0)+sum(not e for e in batch.values())))
+                             more=len(batch)>=40,skipped=sum(not ok for ok in seen_now.values())))
             self.message=''
         except Exception:
             self.message='Sync incomplete. Check Gmail access and try again. Existing bank records are safe.'
@@ -131,8 +139,9 @@ class Inbox:
             self.lock.release()
 
     def begin(self,v):
-        if self.keys.report_snapshot().get('grant'):
-            raise ValueError('Disconnect the current mailbox before connecting another.')
+        previous=self.keys.report_snapshot().get('grant')
+        if previous and not v.get('replace'):
+            raise ValueError('Choose Replace client to reconnect the same mailbox.')
         client=str(v.get('client','')).strip()
         secret=str(v.get('secret','')).strip()
         if not re.fullmatch(r'[\w-]{5,180}\.apps\.googleusercontent\.com',client) or not 8<=len(secret)<=300:
@@ -140,7 +149,9 @@ class Inbox:
         state=secrets.token_urlsafe()
         verifier=secrets.token_urlsafe(48)
         challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
-        self.pending={state:(time.monotonic()+600,client,secret,verifier)}
+        if previous and previous['client_id']==client:
+            raise ValueError('Enter the new OAuth client ID.')
+        self.pending={state:(time.monotonic()+600,client,secret,verifier,previous)}
         session['receipt_state']=state
         return 'https://accounts.google.com/o/oauth2/v2/auth?'+urlencode(dict(client_id=client,
             redirect_uri=self.callback,response_type='code',scope=SCOPE,access_type='offline',
@@ -153,25 +164,46 @@ class Inbox:
         pending=self.pending.pop(state,None)
         if not pending or pending[0]<time.monotonic() or not request.args.get('code'):
             raise ValueError('Consent expired or cancelled. Return to Maal.')
-        _,client,secret,verifier=pending
+        _,client,secret,verifier,previous=pending
         with self.lock:
+            if previous!=self.keys.report_snapshot().get('grant'):
+                raise ValueError('Mailbox connection changed. Start again.')
             try:
                 result=google('token',params=dict(client_id=client,client_secret=secret,
                     code=request.args['code'],redirect_uri=self.callback,code_verifier=verifier,
                     grant_type='authorization_code'))
-                if SCOPE not in result.get('scope','').split():
+                if set(result.get('scope','').split())!={SCOPE}:
                     raise ValueError()
                 grant=dict(client_id=client,client_secret=secret,refresh_token=result['refresh_token'])
+                if previous:
+                    old=google('token',params=dict(previous,grant_type='refresh_token'))
+                    source=google('profile',token=old['access_token'])['emailAddress']
+                    refreshed=google('token',params=dict(grant,grant_type='refresh_token'))
+                    new_token=refreshed['access_token']
+                    target=google('profile',token=new_token)['emailAddress']
+                    if not source or source.casefold()!=target.casefold() or result.get('refresh_token_expires_in'):
+                        raise ValueError()
+                    labels=google('labels',token=new_token).get('labels',[])
+                    if not any(label['name']==LABEL for label in labels):
+                        raise ValueError()
             except Exception:
+                if previous:
+                    raise ValueError('Existing connection kept. Check the mailbox, label and Gmail API for the new client.') from None
                 raise ValueError('Could not connect Gmail. Check the client, redirect URL and consent.') from None
-            self.keys.mutate(self.keys.read()['revision'],lambda d:d.update(grant=grant,last=None,page=None,skipped=0))
+            self.keys.mutate(self.keys.read()['revision'],lambda d:d.update(grant=grant,last=None,page=None,more=False,skipped=0))
+            # Revocation can cover all clients of one Google project.
+            if previous and previous['client_id'].split('-')[0]!=client.split('-')[0]:
+                try:
+                    google('revoke',params={'token':previous['refresh_token']})
+                except Exception:
+                    self.message='Remove the old client grant from your Google account.'
         self.wake.set()
 
     def disconnect(self):
         with self.lock:
             self.pending={}
             auth=self.keys.read()
-            self.keys.mutate(auth['revision'],lambda d:d.update(grant=None,page=None,last=None,skipped=0))
+            self.keys.mutate(auth['revision'],lambda d:d.update(grant=None,page=None,last=None,more=False,skipped=0))
             self.message=''
             if auth.get('grant'):
                 try:
@@ -195,11 +227,15 @@ def register(app,vault,mutate,body,demo,origin):
             inbox.disconnect()
         elif v.get('action')=='sync':
             inbox.tick()
-        elif v.get('action')=='retry':
+        elif v.get('action') in ('retry','recheck'):
             def retry(d):
                 r=d.setdefault('_receipts',{})
-                r['seen']={k:True for k,ok in r.get('seen',{}).items() if ok}
-            return mutate(retry)
+                r['recheck']=[uid for uid,ok in r.get('seen',{}).items()
+                              if not ok or v['action']=='recheck']
+            with inbox.lock:
+                result=mutate(retry)
+                inbox.keys.mutate(inbox.keys.read()['revision'],lambda k:k.update(page=None,more=True))
+                return result
         else:
             raise ValueError('Choose a Gmail action.')
         return jsonify(inbox.status(vault.report_snapshot()))

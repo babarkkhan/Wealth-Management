@@ -2,7 +2,7 @@
 
 ## Available today
 
-- [Amazon receipts](RECEIPTS.md) with email import, optional Gmail sync and reversible item allocations.
+- [Amazon receipts](RECEIPTS.md) with multi-order import, label rechecks, owner-only Gmail setup and reversible item allocations.
 
 - [Read-only bank sync](SIMPLEFIN.md), manual statement imports, repeat detection and [automatic card payment recognition](SIMPLEFIN.md#automatic-card-payments).
 - [Household budgets](../README.md#set-a-household-budget) with linked monthly and annual targets, expandable groups, annual funds, pay estimates and [emergency coverage](../README.md#emergency-fund).

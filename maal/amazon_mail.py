@@ -11,7 +11,8 @@ import re
 ORDER = re.compile(r'\b\d{3}-\d{7}-\d{7}\b')
 SENDER = re.compile(r'(auto-confirm|shipment-tracking|ship-confirm|order-update|returns|refunds)@amazon\.(com|sa)', re.I)
 DENY = re.compile(r'one.time password|security (?:alert|code)|verification code|sign.in|password reset|delivery passcode', re.I)
-COST = re.compile(r'(?:(USD|SAR|\$)\s*)?(\d{1,6}(?:,\d{3})*\.\d{2})\s*(USD|SAR)?', re.I)
+COST = re.compile(r'(?:(USD|SAR|\$)\s*)?(\d{1,6}(?:,\d{3}){0,2}(?:\.\d{1,18})?)\s*(USD|SAR)?(?![\d.,]|\w)', re.I)
+ORDER_BLOCK = re.compile(r'(?im)^[ \t]*Order[ \t]*#\s*('+ORDER.pattern+r')[ \t]*$')
 
 
 class Plain(HTMLParser):
@@ -48,7 +49,7 @@ def subject_kind(subject):
             return key
 
 
-def parse(raw, *, trusted=None, message=None, recipient=''):
+def parse(raw, *, trusted=None, message=None, recipient='', many=False):
     if not 0 < len(raw) <= 1_500_000:
         raise ValueError('Use one email under 1.5 MB.')
     mail=BytesParser(policy=policy.default).parsebytes(raw)
@@ -68,10 +69,10 @@ def parse(raw, *, trusted=None, message=None, recipient=''):
         html=Plain()
         html.feed(content)
         content=''.join(html.parts)
-    return extract(content,sender,subject,stamp,message,recipient)
+    return extract(content,sender,subject,stamp,message,recipient,many=many)
 
 
-def extract(content,sender='',subject='',stamp='',message=None,recipient=''):
+def extract(content,sender='',subject='',stamp='',message=None,recipient='',*,many=False):
     content=re.sub(r'[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]','',content)
     content=re.sub(r'https?://\S+',' ',content)
     lines=[' '.join(x.lstrip('> ').split()) for x in content.splitlines() if x.strip('> \t\r')]
@@ -91,6 +92,24 @@ def extract(content,sender='',subject='',stamp='',message=None,recipient=''):
         return None
     kind=subject_kind(subject)
     ids=set(ORDER.findall(text+' '+subject))
+    if many and kind=='order' and 1<len(ids)<=12:
+        # Split only independent order blocks with their own explicit totals.
+        # Never assign the whole message's subject or recipient to a single block.
+        blocks=list(ORDER_BLOCK.finditer(text))
+        if len(blocks)!=len(ids) or {b[1] for b in blocks}!=ids:
+            return None
+        events=[]
+        for i,b in enumerate(blocks):
+            end=blocks[i+1].start() if i+1<len(blocks) else len(text)
+            segment=text[b.start():end]
+            if len(re.findall(r'(?i)\b(?:grand|order) total\b',segment))!=1 or re.search(r'(?im)^From:',segment):
+                return None
+            event=extract(segment,sender,'Ordered',stamp,message)
+            if not event or event['order']!=b[1] or not event['total'] or event['hold']:
+                return None
+            event['hold']=True
+            events.append(event)
+        return events
     if not kind or len(ids)!=1:
         return None
     try:
@@ -113,16 +132,25 @@ def extract(content,sender='',subject='',stamp='',message=None,recipient=''):
         unit=(hit[1] or hit[3]).upper().replace('$','USD')
         if (hit[3] and hit[3].upper()!=unit) or (currency and unit!=currency):
             raise ValueError('Mixed receipt currencies.')
+        # Some exports serialize cents as floating-point values. Accept only
+        # amounts indistinguishable from whole cents, never arbitrary fractions.
+        cents=Decimal(hit[2].replace(',',''))*100
+        rounded=cents.to_integral_value()
+        if abs(cents-rounded)>Decimal('0.000001') or not 0<rounded<100_000_000:
+            return None
         currency=unit
-        return int(Decimal(hit[2].replace(',',''))*100)
+        return int(rounded)
     total=amount(match[1]) if match else None
     items=[]
     # Anchor each item to Quantity and price. Never infer prices from the subject.
     section=body.split(order,1)[-1]
     section=re.split(r'(?i)track package|view or edit order|view your order',section,maxsplit=1)[-1]
     start=0
-    for row in re.finditer(r'(?i)\b(?:quantity|qty)\s*:?\s*(\d{1,3})\s*('+COST.pattern+r')',section):
+    for row in re.finditer(r'(?i)\b(?:quantity|qty)\s*:?\s*(\d{1,3})\s+('+COST.pattern+r')',section):
         name=section[start:row.start()].strip(' \n-*•')
+        if ORDER.search(name):
+            # A second delivery group may repeat the same order header.
+            name=re.split(r'(?i)track package|view or edit order|view your order',name)[-1].strip(' \n-*•')
         name=re.sub(r'\s+',' ',name)
         start=row.end()
         unit=amount(row[2])
@@ -144,11 +172,18 @@ def extract(content,sender='',subject='',stamp='',message=None,recipient=''):
         return None
     mark=' '.join(recipient.casefold().split())
     owner=bool(mark and any(line.casefold()==mark for line in lines))
-    special=bool(re.search(r'(?i)gift card|promotional credit|payment method|split payment',body))
+    special=bool(re.search(r'(?i)gift card|promotional credit|payment method|split payment',body)) or body.count(order)>1
     card=re.search(r'(?i)\b(?:visa|mastercard|amex|card)\s+(?:ending (?:in )?|\*+)(\d{4})\b',body)
     event=dict(kind=kind,order=order,date=when.isoformat(),currency=currency,total=total,items=items,
                recipient_ok=owner,last4=card[1] if card else '',message=message,
                hold=special or len(totals)>1 or len(items)!=len(re.findall(r'(?i)\b(?:quantity|qty)\s*:?\s*\d+',section)))
+    if not items and kind in ('order','shipment'):
+        # Category-only notifications can supply a review hint, never a price.
+        hint=re.fullmatch(r'(?:ordered|shipped)\s*:?\s*\d{1,3}\s+(?:items?:\s*(.{2,100})|(.{2,80})\s+items?)',subject.strip(),re.I)
+        if hint:
+            title=(hint[1] or hint[2]).strip()
+            if re.fullmatch(r"[\w &',./()+-]+",title) and not re.search(r'\d{5}|https?:|amazon\.com',title,re.I):
+                event['hint']=title
     identity=(order,kind,when.isoformat(),total,currency,[(i['title'].casefold(),i['qty'],i['unit']) for i in items])
     event['id']=sha256(repr(identity).encode()).hexdigest()[:24]
-    return event
+    return [event] if many else event

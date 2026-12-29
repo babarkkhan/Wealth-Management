@@ -1,5 +1,11 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-29 - Receipt recovery and personal Gmail connections
+
+- Read whole prices, one-decimal totals and tiny rounding differences in Amazon emails. Separate orders when each has its own number and total.
+- Recheck labeled mail after a parser update. Keep reviewed allocations, ignored receipts and original bank postings intact. Subject hints help identify emails that omit item prices.
+- Replace the Google client for the same mailbox after verification. [Personal mode](RECEIPTS.md) avoids the seven-day testing limit for a single owner.
+
 ## 2026-12-28 - Amazon receipts
 
 - [Import Amazon emails](RECEIPTS.md) in Reports or connect a Gmail label. Review orders, shipments, cancellations and refund evidence alongside existing bank activity.

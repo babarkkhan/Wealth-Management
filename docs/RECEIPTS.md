@@ -41,6 +41,18 @@ Use a dedicated mailbox if you need mailbox isolation. [Gmail read-only access](
 5. For optional automation, enter the full recipient line, including the city and state exactly as shown, and choose a USD payment account. Configure these before importing. Auto-allocation requires a Gmail shipment with a matching recipient, a single uncontested exact amount on the selected account within four days, recognized product categories and an existing Household purchases posting. It is for households with a unique recipient line. Anyone sharing that line should use review mode. Changes to those identity settings leave existing evidence for review.
 6. Disconnect in Maal to stop sync and request revocation. Verify revocation in your Google account if disconnected offline. Google consent credentials are stored in a separate encrypted file. Local disconnection keeps imported evidence and allocations. Old encrypted backups can retain earlier data.
 
+## Owner-only Gmail setup
+
+For one Google account, use [Personal mode onboarding](https://console.cloud.google.com/auth/overview/personal) while signed in as the mailbox owner. This replaces step 3 above. Choose Web application, use the exact Maal redirect URI and enable Gmail API in the new project. Maal requests Gmail read-only. [Google limits this client to its creator](https://support.google.com/cloud/answer/15544987) and exempts it from the seven-day testing expiry. Other causes of token expiry or revocation still apply.
+
+Existing external apps cannot switch to Personal mode. While the previous connection still works, create a new Personal client, then use **Gmail settings → Replace Google client**. Enter the credentials directly in Maal and grant access once. Maal checks the mailbox identity, label and refresh token before switching. It requests revocation of the previous project's grant. Use separate projects dedicated to this integration. If the old grant has already expired, disconnect it first.
+
+## Rechecking receipts
+
+![Masked example of Gmail receipt controls](screenshots/receipt-settings.jpg)
+
+Choose **Gmail settings → Recheck label** after a parser update. Maal reads up to 40 labeled messages per pass. Use **Sync now** until the history queue clears or wait for scheduled checks. Rechecks preserve ignored and linked records. Keep auto-allocation off for review. An order email with distinct order numbers needs an explicit total in each block. Category descriptions from the subject are review hints only. A receipt without item prices requires manual verification.
+
 ## Limits
 
 The first parser targets English Amazon confirmations with an order number, quantities and monetary amounts. It uses the original message date. A shipment takes priority over the order summary. Cancellations block automatic matches when known. Delivery messages add no purchase. Repeated message IDs and duplicate receipt events are skipped. For identical shipments or combined charges, check the bank posting and enter the verified item breakdown manually. Use the existing receipt for the combined charge and ignore the redundant evidence.

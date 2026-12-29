@@ -17,7 +17,7 @@ function receiptDrawer(t){
  let data,bank,notice='',target='';
  const action=(key,label,id='',style='secondary')=>`<button type="button" class="${style}" data-rc="${key}" data-key="${esc(id)}">${esc(label)}</button>`;
  const money=r=>r.total?cash(r.total/100,r.currency):'No total';
- const title=r=>r.items.map(i=>i.title).join(' · ')||'Order '+r.order.slice(-4);
+ const title=r=>r.items.map(i=>i.title).join(' · ')||(r.hint?'Subject · '+r.hint:'Order '+r.order.slice(-4));
  const status=()=>data.sync.error||(!data.sync.connected?'Gmail disconnected':data.sync.processing?'Checking Gmail…':data.sync.last?'Synced '+new Date(data.sync.last*1000).toLocaleString():'Waiting for first sync');
  const back=()=>action('list','← Receipts','','link-button');
  function show(name,html){
@@ -66,11 +66,12 @@ function receiptDrawer(t){
     <button class="primary" type="submit">Save settings</button></form>
     <h3>Read-only Gmail connection</h3>
     <p>Create the label <b>Wealth/Amazon</b> and apply it to order and shipping emails. Maal checks it every 15 minutes. Google grants mailbox-wide read permission.</p>
-    ${c.connected?action('sync','Sync now')+' '+action('retry','Retry skipped')+' '+action('disconnect','Disconnect'):`
-    <details><summary>Connect with a Google web client</summary>
+    ${c.connected?'<div class="rc-tools">'+action('sync','Sync now')+' '+(c.skipped?action('retry','Retry skipped'):'')+action('recheck','Recheck label')+action('disconnect','Disconnect')+'</div>':''}
+    <details><summary>${c.connected?'Replace Google client':'Connect with a Google web client'}</summary>
+    ${c.connected?'<p>Choose the same Gmail account. The current connection stays active until the replacement is verified.</p>':''}
     <p class="help">Enable the Gmail API for your own OAuth web client. Add this exact redirect URI</p><code>${esc(c.callback)}</code>
     <form id="rc-connect" autocomplete="off"><label>Client ID<input name="client" required></label><label>Client secret<input name="secret" type="password" required></label>
-    <button type="submit" class="primary">Choose Gmail account</button></form></details>`}`);
+    <button type="submit" class="primary">Choose Gmail account</button></form></details>`);
  }
  function importer(){
    show('Import Amazon emails',`${back()}
@@ -102,6 +103,7 @@ function receiptDrawer(t){
      return `<option value="${esc(k)}" ${selected===k?'selected':''}>${esc(t.date)} · ${esc(accountName(t.account_id))} · ${amountsHidden?'••••':esc(t.amount)} ${r.matches.includes(k)?'✓':''}</option>`;
    };
    show('Review receipt',`${back()}${source(r)}<b>${esc(r.reason)}</b>
+    ${r.hint?`<p>From the subject · ${privateText(r.hint)}. This email has no itemized prices.</p>`:''}
     ${adjustment?`<p class="help">Net adjustment of ${cash(adjustment/100,r.currency)} distributed by item value. Check taxes, discounts and gift cards.</p>`:''}
     ${!choices.length?'<p>No eligible posted bank record nearby. Keep this receipt for a later sync.</p>':''}
     <form id="rc-allocate" data-event="${id}"><div id="rc-lines"></div>
@@ -180,10 +182,12 @@ function receiptDrawer(t){
        const {suggestions}=await api('/api/receipts','POST',{action:'suggest',event:key});
        document.querySelectorAll('#rc-lines [name=category]').forEach((el,i)=>{if(!el.value&&suggestions[i])el.value=suggestions[i];});
        $('#rc-allocate')?.dispatchEvent(new Event('change'));
-     }else if(['retry','sync','disconnect'].includes(rc)){
+     }else if(['retry','recheck','sync','disconnect'].includes(rc)){
        if(rc==='disconnect'&&!confirm('Disconnect Gmail? Existing allocations will remain.'))return;
-       if(rc==='retry'){await api('/api/receipts/gmail','POST',{action:'retry'});await refresh();}
-       await api('/api/receipts/gmail','POST',{action:rc==='retry'?'sync':rc});
+       if(rc==='retry'||rc==='recheck'){
+         await api('/api/receipts/gmail','POST',{action:rc});await refresh();
+       }
+       await api('/api/receipts/gmail','POST',{action:rc==='disconnect'?rc:'sync'});
        await refresh();await load();if(rc==='disconnect')settings();else list();
      }
    });
@@ -194,7 +198,7 @@ function receiptDrawer(t){
    run(f.querySelector('[type=submit]'),async()=>{
      const values=Object.fromEntries(new FormData(f));
      if(f.id==='rc-connect'){
-       const result=await api('/api/receipts/gmail','POST',{action:'connect',...values});
+       const result=await api('/api/receipts/gmail','POST',{action:'connect',replace:data.sync.connected,...values});
        location.assign(result.url);return;
      }
      if(f.id==='rc-options')return save({...values,action:'settings',auto:!!values.auto});
@@ -221,7 +225,20 @@ function receiptDrawer(t){
  },true);
  if(location.hash==='#receipts'){
    history.replaceState(null,'',location.pathname);
-   const timer=setInterval(()=>{if(state?.revision!=null){clearInterval(timer);load().then(list).catch(formError);}},300);
+   const timer=setInterval(()=>{if(state?.revision!=null){
+     clearInterval(timer);
+     runAfterConsent().catch(formError);
+   }},300);
+   async function runAfterConsent(){
+     await load();list();
+     for(let i=0;i<30&&data.sync.processing;i++){
+       const button=$('#modal [data-rc="import"]');
+       await new Promise(resolve=>setTimeout(resolve,2000));
+       if(!button?.isConnected||!button.getClientRects().length)return;
+       await load();
+       if(button.isConnected&&button.getClientRects().length&&!data.sync.processing)list();
+     }
+   }
    setTimeout(()=>clearInterval(timer),20000);
  }
 })();
