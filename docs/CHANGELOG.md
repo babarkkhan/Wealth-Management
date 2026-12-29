@@ -1,5 +1,10 @@
 # Wealth Management - Maal changelog
 
+## 2026-12-28 - Amazon receipts
+
+- [Import Amazon emails](RECEIPTS.md) in Reports or connect a Gmail label. Review orders, shipments, cancellations and refund evidence alongside existing bank activity.
+- Split purchases and refunds by product. Apply exact allocations to spending and budgets, search by item, remember corrections and unlink at any time.
+
 ## 2026-12-27 - A simpler monthly plan
 
 - Compare the flexible [monthly spending limit](../README.md#monthly-spending-limit) with all planned spending. The current month shows what remains after posted and pending charges.

@@ -203,7 +203,8 @@ def report(data, start, end, currency, scope):
             distributions[r['id']]=distributions.get(r['id'],Decimal(0))+available*Decimal(r['percent_of_surplus'])/100
         income+=monthly_income;fixed+=monthly_fixed;surplus+=monthly_income-monthly_spend-monthly_fixed
     actual = {}
-    for t in data['transactions']:
+    from .receipts import postings
+    for t in postings(data):
         if t['status']!='posted' or t['kind'] not in ('expense','refund') or not start<=t['date']<=end:
             continue
         try:

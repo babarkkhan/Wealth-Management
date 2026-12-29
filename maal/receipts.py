@@ -1,0 +1,334 @@
+"""Receipt evidence and reversible reporting allocations. Never creates postings."""
+from collections import Counter, defaultdict
+from datetime import date
+from decimal import Decimal
+from hashlib import sha256
+import re
+
+from . import categories, amazon_mail
+
+CHOICES=[c['id'] for g in categories.GROUPS if g['type']=='spending' for c in g['children']]
+RULES=[
+    ('Education',r'school supplies|workbook|textbook|phonics|flash cards'),
+    ('Groceries',r'protein bars?|cereal|olive oil|pasta|snacks?|oatmeal'),
+    ('Entertainment',r'board game|gaming controller|video game|puzzle|lego'),
+    ('Personal care',r'shampoo|conditioner|moisturizer|hair gel|nail clippers|deodorant|back scrubber|perfume'),
+    ('Healthcare',r'splint|bandages?|thermometer|first aid|hand brace'),
+    ('Personal shopping',r't.shirt|shoes|socks|slippers|headphones|screen protector|keyboard case|earbuds|sneakers'),
+    ('Household purchases',r'detergent|paper towels|soap dispenser|dish soap|batteries|bed frame|space heater|trash bags')
+]
+
+
+def eligible(data):
+    accounts={a['id'] for a in data['accounts'] if not a.get('hidden') and
+              not a.get('archived') and a['currency']=='USD'}
+    for t in data['transactions']:
+        if (t['account_id'] in accounts and t['status']=='posted' and not t.get('source_changed')
+                and t['kind'] in ('expense','refund') and t['category'] in CHOICES
+                and re.search(r'\b(?:amazon|amzn)\b', t['description']+' '+(t.get('bank_payee') or ''),re.I)
+                and not re.search(r'\b(?:prime|audible|digital|video|kindle|aws)\b',t['description'],re.I)):
+            yield t
+
+
+def tag(t):
+    return [t.get(k) for k in ('account_id','date','amount','kind','category','description')]
+
+
+def active(t,link):
+    return link and t.get('status')=='posted' and not t.get('source_changed') and tag(t)==link['tag']
+
+
+def postings(data):
+    """Transient category lines only for reports. Bank matching always sees originals."""
+    links=data.get('_receipts',{}).get('links',{})
+    if not links:
+        yield from data['transactions']
+        return
+    for t in data['transactions']:
+        link=links.get(t.get('id'))
+        if not active(t,link):
+            yield t
+            continue
+        for idx,row in enumerate(link['rows']):
+            yield dict(t,id=t['id']+'~'+str(idx),receipt_parent=t['id'],description=row['title'],
+                       category=row['category'],amount=row['amount'],budget_detail={})
+
+
+def product(title):
+    return sha256(' '.join(title.casefold().split()).encode()).hexdigest()[:24]
+
+
+def suggestion(store,title):
+    saved=store.get('rules',{}).get(product(title))
+    if saved:
+        return saved
+    found={cat for cat,words in RULES if re.search(r'\b(?:'+words+r')\b',title,re.I)}
+    return next(iter(found)) if len(found)==1 else None
+
+
+def parts(event):
+    """Allocate the net difference by item value, distributing spare cents exactly."""
+    total=event['total']
+    if not total or not event['items'] or event['currency']!='USD':
+        return []
+    weights=[(i['unit'] or 0)*i['qty'] for i in event['items']]
+    if len(weights)==1:
+        return [total]
+    if not all(weights):
+        return []
+    base=sum(weights)
+    amounts=[w*total//base for w in weights]
+    for i in sorted(range(len(weights)),key=lambda i:-(weights[i]*total%base))[:total-sum(amounts)]:
+        amounts[i]+=1
+    return amounts
+
+
+def propose(data):
+    store=data.get('_receipts',{})
+    links=store.get('links',{})
+    linked={v['event'] for v in links.values()}
+    groups=defaultdict(list)
+    for r in store.get('events',{}).values():
+        groups[r['order']].append(r)
+    tx=list(eligible(data))
+    counts=Counter()
+    offers=[]
+    for group in groups.values():
+        shipped=any(r['kind']=='shipment' for r in group)
+        cancelled=any(r['kind']=='cancel' for r in group)
+        for r in group:
+            if r['kind']=='cancel' or r.get('ignored') or r['id'] in linked:
+                continue
+            if r['kind']=='order' and (shipped or cancelled):
+                continue
+            if r['kind']=='shipment' and any(e['kind']=='order' and e['id'] in linked for e in group):
+                continue
+            rows=[dict(i,category=suggestion(store,i['title'])) for i in r['items']]
+            want='refund' if r['kind']=='refund' else 'expense'
+            def distance(t):
+                return (date.fromisoformat(t['date'])-date.fromisoformat(r['date'])).days
+            nearby=[t for t in tx if t['id'] not in links and t['kind']==want and -2<=distance(t)<=30]
+            nearby.sort(key=lambda t:abs(distance(t)))
+            matches=[t for t in nearby if r['currency']=='USD' and abs(Decimal(t['amount']))*100==r['total']]
+            counts.update(t['id'] for t in matches)
+            amounts=parts(r)
+            for i,val in zip(rows,amounts):
+                i['cents']=val
+            reason='Confirm this purchase'
+            if cancelled:
+                reason='Cancellation on this order'
+            elif r.get('hold') or r.get('last4'):
+                reason='Verify payment and order details'
+            elif not matches:
+                reason='No exact posted amount'
+            elif len(matches)>1:
+                reason='Multiple matching charges'
+            elif not r['recipient_ok']:
+                reason='Verify recipient'
+            elif not rows or not all(i['category'] for i in rows):
+                reason='Check item categories'
+            offers.append(dict(**{**r,'items':rows},matches=[t['id'] for t in matches],
+                               candidates=[t['id'] for t in nearby],reason=reason))
+    for offer in offers:
+        if len(offer['matches'])==1 and counts[offer['matches'][0]]>1:
+            offer['reason']='Competing receipts'
+    return sorted(offers,key=lambda r:r['date'],reverse=True)
+
+
+def allocate(data,values,auto=False):
+    store=data.setdefault('_receipts',{})
+    links=store.setdefault('links',{})
+    event=store.get('events',{}).get(values.get('event'))
+    if not event or event['kind']=='cancel' or event.get('ignored'):
+        raise ValueError('Choose an active receipt.')
+    ids=values.get('ids')
+    if not isinstance(ids,list) or not 1<=len(ids)<=12 or not all(isinstance(x,str) for x in ids) or len(set(ids))!=len(ids):
+        raise ValueError('Choose one or more distinct charges.')
+    tx={t['id']:t for t in eligible(data)}
+    if any(uid not in tx or uid in links for uid in ids) or any(l['event']==event['id'] for l in links.values()):
+        raise ValueError('Receipt or charge already linked or unavailable.')
+    credit=event['kind']=='refund'
+    if len({tx[i]['account_id'] for i in ids})!=1 or any((tx[i]['kind']=='refund')!=credit for i in ids):
+        raise ValueError('Use one account and the correct payment direction.')
+    for uid in ids:
+        if not -2<=(date.fromisoformat(tx[uid]['date'])-date.fromisoformat(event['date'])).days<=30:
+            raise ValueError('Check the original receipt date.')
+    rows=values.get('rows')
+    if not isinstance(rows,list) or not 1<=len(rows)<=80:
+        raise ValueError('Add at least one product.')
+    buckets=defaultdict(list)
+    for item in rows:
+        if not isinstance(item,dict) or item.get('id') not in ids or item.get('category') not in CHOICES:
+            raise ValueError('Choose a charge and spending category for each item.')
+        title=item.get('title')
+        if not isinstance(title,str) or not 1<=len(title.strip())<=450 or '@' in title or re.search(r'\d{10,}',title):
+            raise ValueError('Enter a short product name without personal details.')
+        cents=item.get('cents')
+        if type(cents)!=int or not 0<cents<100_000_000:
+            raise ValueError('Enter a positive item amount in dollars and cents.')
+        category=item['category']
+        buckets[item['id']].append(dict(title=title.strip(),category=category,
+            amount=format(Decimal(cents if credit else -cents)/100,'.2f')))
+        if not auto and item.get('remember') is True:
+            store.setdefault('rules',{})[product(title)]=category
+    for uid in ids:
+        t=tx[uid]
+        if not buckets[uid] or sum(Decimal(i['amount']) for i in buckets[uid])!=Decimal(t['amount']):
+            raise ValueError('Item totals must match each bank record exactly.')
+        links[uid]=dict(event=event['id'],tag=tag(t),rows=buckets[uid],automatic=auto)
+
+
+def automatic(data):
+    store=data.get('_receipts',{})
+    config=store.get('settings',{})
+    if not config.get('auto') or not config.get('recipient'):
+        return 0
+    tx={t['id']:t for t in eligible(data)}
+    count=0
+    for r in propose(data):
+        if (r['kind']!='shipment' or not r.get('message') or r['reason']!='Confirm this purchase'
+                or not r['items'] or any(not i.get('cents') for i in r['items'])
+                or r.get('hold') or not r.get('recipient_ok') or r.get('last4')):
+            continue
+        uid=r['matches'][0]
+        t=tx[uid]
+        if (t['account_id']!=config.get('account') or t['category']!='Household purchases'
+                or abs((date.fromisoformat(t['date'])-date.fromisoformat(r['date'])).days)>4
+                or any(e['kind']=='order' and e['order']==r['order'] and
+                       any(link['event']==e['id'] for link in store.get('links',{}).values())
+                       for e in store.get('events',{}).values())):
+            continue
+        base=sum(i['unit']*i['qty'] for i in r['items'])
+        if not base<=r['total']<=base*1.15:
+            continue
+        allocate(data,dict(ids=[uid],event=r['id'],rows=[dict(i,id=uid) for i in r['items']]),True)
+        count+=1
+    return count
+
+
+def ingest(data,events,*,allow_auto=True):
+    store=data.setdefault('_receipts',{})
+    existing=store.setdefault('events',{})
+    added=0
+    for e in events:
+        if e and e['id'] not in existing:
+            existing[e['id']]=e
+            added+=1
+    cancelled={e['order'] for e in existing.values() if e['kind']=='cancel'}
+    for link in store.get('links',{}).values():
+        if existing[link['event']]['order'] in cancelled:
+            link['cancel_warning']=True
+    return dict(added=added,automatic=automatic(data) if allow_auto else 0)
+
+
+def change(data,v):
+    store=data.setdefault('_receipts',{})
+    action=v.get('action')
+    if action=='apply':
+        return allocate(data,v)
+    if action=='unlink':
+        links=store.setdefault('links',{})
+        link=links.get(v.get('id'))
+        if not link:
+            raise ValueError('Refresh receipts.')
+        for uid in list(links):
+            if links[uid]['event']==link['event']:
+                del links[uid]
+        store['events'][link['event']]['hold']=True
+        return
+    if action=='ignore':
+        event=store.get('events',{}).get(v.get('event'))
+        if not event or any(l['event']==event['id'] for l in store.get('links',{}).values()):
+            raise ValueError('Choose an unlinked receipt.')
+        event.update(ignored=not event.get('ignored'),hold=True)
+        return
+    if action=='settings':
+        account=v.get('account','')
+        recipient=' '.join(str(v.get('recipient','')).split())[:120]
+        sender=str(v.get('sender','')).strip().casefold()
+        if sender and not re.fullmatch(r'[^@\s]{1,64}@[^@\s]{1,160}',sender):
+            raise ValueError('Enter the forwarding address.')
+        if v.get('auto') and (not account or not recipient or ' - ' not in recipient):
+            raise ValueError('Choose a payment account and enter the complete recipient line.')
+        if account and account not in {a['id'] for a in data['accounts'] if not a.get('hidden') and
+                                       not a.get('archived') and a['currency']=='USD'}:
+            raise ValueError('Choose a visible USD account.')
+        old=store.get('settings',{})
+        if old.get('recipient')!=recipient or old.get('sender')!=sender:
+            for e in store.get('events',{}).values():
+                e['recipient_ok']=False
+        store['settings']=dict(recipient=recipient,account=account,sender=sender,auto=v.get('auto') is True)
+        return
+    raise ValueError('Unknown receipt action.')
+
+
+def preview(data):
+    store=data.get('_receipts',{})
+    linked=store.get('links',{})
+    tx=list(eligible(data))
+    ids={t['id'] for t in tx}
+    events=store.get('events',{})
+    links={t['id']:dict(rows=l['rows'],automatic=l['automatic'],receipt=events[l['event']],
+                    cancelled=l.get('cancel_warning',False),stale=not active(t,l))
+           for t in tx if (l:=linked.get(t['id']))}
+    return dict(offers=propose(data),links=links,transactions=sorted(ids),choices=CHOICES,
+                ignored=[e for e in events.values() if e.get('ignored')],
+                cancelled=sum(e['kind']=='cancel' for e in events.values()),
+                settings=store.get('settings',{}))
+
+
+def import_messages(data,values):
+    import base64
+    files=values.get('files')
+    if not isinstance(files,list) or not 1<=len(files)<=24:
+        raise ValueError('Choose up to 24 emails.')
+    events=[]
+    for encoded in files:
+        try:
+            raw=base64.b64decode(encoded,validate=True)
+            if not re.search(rb'(?im)^(?:mime-version|content-type|subject|from):',raw[:2000]) or raw.lstrip().startswith(b'---'):
+                event=amazon_mail.extract(raw.decode())
+            else:
+                event=amazon_mail.parse(raw)
+        except Exception:
+            event=None
+        events.append(event)
+    result=ingest(data,events,allow_auto=False)
+    return dict(result,skipped=[i for i,e in enumerate(events) if not e],
+                repeated=sum(bool(e) for e in events)-result['added'])
+
+
+def register(app,vault,mutate,body,demo,origin):
+    from flask import jsonify
+    from . import receipt_sync, ai
+    sync=receipt_sync.register(app,vault,mutate,body,demo,origin)
+
+    @app.get('/api/receipts')
+    def receipts_list():
+        data=vault.report_snapshot()
+        return jsonify(**preview(data),sync=sync.status(data),revision=data['revision'])
+
+    @app.post('/api/receipts')
+    def receipts_change():
+        v=body()
+        if v.get('action')=='import':
+            return mutate(lambda d:import_messages(d,v))
+        if v.get('action')=='suggest':
+            if demo:
+                raise ValueError('Connect AI first.')
+            data=vault.report_snapshot()
+            event=data.get('_receipts',{}).get('events',{}).get(v.get('event'))
+            if not event or not data.get('_ai',{}).get('enabled'):
+                raise ValueError('Connect AI in Settings first.')
+            key=app.extensions['ai'].keys.read().get('key')
+            if not key:
+                raise ValueError('Connect AI first.')
+            names=[re.sub(r'[^A-Za-z ]',' ',i['title'])[:96] for i in event['items'][:20]]
+            if not names:
+                raise ValueError('No product titles found.')
+            try:
+                decisions=ai.validate(ai.classify(key,names),len(names))
+            except Exception:
+                raise ValueError('AI suggestions unavailable. No changes made.') from None
+            return jsonify(suggestions=[c if c in CHOICES else None for c,_ in decisions])
+        return mutate(lambda d:change(d,v))

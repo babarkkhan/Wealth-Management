@@ -1,0 +1,35 @@
+.rc-entry{display:flex;justify-content:flex-end;margin:0 0 12px}
+.rc,.rc form,.rc fieldset,.rc-row>span{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.rc,.rc-drawer{overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.rc form{margin:10px 0}
+.rc h3,.rc p,.rc form label{margin:0}
+.rc h3{font-size:16px}
+.rc small,.rc-drawer small{display:block;color:var(--muted);font-size:12px}
+.rc-tools,.rc-row{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.rc-tools{flex-wrap:wrap}
+.rc-tools label.inline-check{width:auto}
+.rc-row{border-bottom:1px solid var(--line);padding:12px 0}
+.rc-row>span{gap:3px}
+.rc-row>button,.rc-row>b{flex-shrink:0}
+.rc-summary,.rc-pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rc-summary,.rc-notice,.rc-balance{background:#ecf7f3;color:#155847;border-radius:12px;padding:16px;font-size:13px}
+.rc-summary b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.rc-pair{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.rc-balance:empty{display:none}
+.rc-drop,.rc fieldset{border:1px solid var(--line);padding:16px;border-radius:12px;margin:0}
+.rc .rc-drop{border:1px dashed #26836a;background:#f1faf7}
+.rc summary{cursor:pointer;font-weight:600;padding:8px 0}
+.rc input:not([type=checkbox]),.rc select,.rc textarea{display:block;margin-top:4px;min-width:0;width:100%;max-width:100%}
+.rc button{min-height:40px;justify-self:start}
+.rc-drawer{margin:14px 0}
+.amounts-hidden .rc :is(#rc-allocate,#rc-import,#rc-options,#rc-connect){display:none}
+.amounts-hidden .rc:has(form)::before{content:"Show amounts to edit receipt details.";color:var(--muted);padding:12px 0}
+@media(max-width:560px){
+ .rc-summary{padding:12px;grid-template-columns:1fr;gap:6px}
+ .rc-summary span{display:flex;justify-content:space-between;align-items:center}
+ .rc-summary b{font-size:16px}
+ .rc-pair{grid-template-columns:1fr}
+ .rc fieldset{padding:10px}
+ .rc-tools{gap:6px}
+ .rc input,.rc select,.rc textarea{font-size:16px}
+}

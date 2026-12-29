@@ -120,7 +120,8 @@ def activity(data, year, today):
     accounts = {a['id']: a for a in ownership.visible(data)['accounts'] if not a.get('archived')}
     months = {key: dict(spent={}, pending={}, entries={}, groups={}, activity={}, detail={},
                         unknown=0, partial=False, funds={}) for key in keys}
-    for t in data['transactions']:
+    from .receipts import postings
+    for t in postings(data):
         key = t['date'][:7]
         if key not in months or t['date'] > today or t['account_id'] not in accounts:
             continue
@@ -145,7 +146,7 @@ def activity(data, year, today):
             amount=m.fmt(-value if target=='income' else value)
             r['groups'][target]=m.fmt(D(r['groups'].get(target,0))+D(amount))
             line,choices,_=plan_lines.detail(t,target,cfg,t['id'] in giving)
-            r['detail'][t['id']]=dict(line=line,amount=amount,choices=choices)
+            r['detail'][t['id']]=dict(line=line,amount=amount,choices=() if t.get('receipt_parent') else choices)
         if target=='income':
             continue
         group = bucket(t, cfg.get('account'))

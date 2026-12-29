@@ -120,7 +120,7 @@ function uiTransactionRow(t){
  return `<article class="activity-row ${selected.has(t.id)?'is-selected':''}" data-tx-row="${t.id}">
  <label class="row-check"><input type="checkbox" class="tx-select" value="${t.id}" ${selected.has(t.id)?'checked':''} aria-label="Select ${esc(t.description)}"></label>
  <button class="merchant-cell" data-action="edit" data-id="${t.id}" aria-label="Open transaction: ${esc(t.description)}"><span class="merchant-icon category-${esc(c.group?.id||'review')}">${categoryIcon(c)}</span><span><strong>${esc(t.description)}</strong>${t.brokerage?`<small>${esc([t.brokerage.symbol,t.brokerage.action].filter(Boolean).join(' · '))}</small>`:''}${t.note||t.bank_payee?`<small>${esc(t.note||t.bank_payee)}</small>`:''}<small class="compact-account">${esc(a?.name||'Unknown account')}</small>${t.source_changed?'<small class="correction-label">Bank correction · check updated details</small>':''}</span></button>
- <button class="category-edit" data-action="quick-category" data-id="${t.id}" aria-label="Assign category for ${esc(t.description)}">${categoryDisplay(t.category)}</button>
+ ${state.receipt_lines?.[t.id]?`<button class="category-edit" data-rc="list" data-for="${esc(t.id)}">Receipt · ${state.receipt_lines[t.id].length===1?esc(state.receipt_lines[t.id][0].category):'Split'}</button>`:`<button class="category-edit" data-action="quick-category" data-id="${t.id}" aria-label="Assign category for ${esc(t.description)}">${categoryDisplay(t.category)}</button>`}
  <span class="activity-account">${bankBadge(a||{})}<span>${esc(a?.name)}${a?.hidden?'<small>Hidden account</small>':''}</span></span>
  <span class="activity-status ${attention?'needs-attention':t.status==='pending'?'is-pending':''}">${attention?icon('review'):t.status==='posted'?icon('check'):''}${esc(status)}</span>
  <button class="activity-amount ${Number(t.amount)>0?'positive':''}" data-action="edit" data-id="${t.id}" aria-label="Open amount and details for ${esc(t.description)}">${uiSignedCash(t)}${icon('arrow')}</button></article>`;
@@ -242,6 +242,7 @@ transactionModal=function(id){
  if(!uiDrawerIds.includes(id))uiDrawerIds=[id];
  const at=uiDrawerIds.indexOf(id);
  f.querySelector(':scope > .help')?.remove();
+ if(typeof receiptDrawer==='function')f.insertAdjacentHTML('afterbegin',receiptDrawer(t));
  f.insertAdjacentHTML('afterbegin',`<div class="transaction-hero"><span class="merchant-icon">${categoryIcon(categoryInfo(t.category))}</span><strong>${uiSignedCash(t)}</strong><h2>${esc(t.description)}</h2><p>${esc(a.name)} · ${esc(t.date)}</p><span class="activity-status ${needsReview(t)?'needs-attention':''}">${esc(uiStatus(t))}</span></div>${uiTransactionTimes(t)}${uiReviewReason(t)?`<p class="attention-strip">${esc(uiReviewReason(t))}</p>`:''}<div class="drawer-navigation"><button type="button" class="secondary" data-ui-tx-step="-1" ${at<=0?'disabled':''}>← Previous</button><span>${at+1} of ${uiDrawerIds.length}</span><button type="button" class="secondary" data-ui-tx-step="1" ${at>=uiDrawerIds.length-1?'disabled':''}>Next →</button></div>`);
  const sources=t.sources||[],sourceNames=sources.map(s=>s.kind==='file'?((state.imports||[]).find(b=>b.id===s.import_id)?.filename||'Statement import'):s.kind==='bank'?'Bank connection':s.kind==='sms'?'Legacy SAB SMS':'Manual');
  f.querySelector('.form-actions').insertAdjacentHTML('beforebegin',`<details class="source-details"><summary>Original record & source</summary><p><strong>Original description</strong><br>${privateText(t.description)}</p><p>${esc([...new Set(sourceNames)].join(' · ')|| (t.simplefin_id?'Bank connection':t.import_id?'Statement import':'Manual entry'))}</p>${t.classification_source?`<p>Classification: ${esc(t.classification_source)}</p>`:''}${(state.audit||[]).filter(e=>e.id===id).slice(-5).reverse().map(e=>`<small>${esc(e.at)} · ${esc(label(e.action))}</small>`).join('')}</details>`);
@@ -275,6 +276,7 @@ function monthlyCashFlow(){
  </div></section>`;
 }
 extraViews.reports=()=>`<div class="report-context"><span>${esc(totals.start)} – ${esc(totals.end)}</span><span>${esc(whoLabels[reportScope]||'Household')}</span></div>
+ ${typeof receiptEntry==='function'?receiptEntry():''}
  ${totals.spending_partial?'<p class="warning">Some historical amounts are unavailable. Reported totals are partial.</p>':''}
  ${balanceReview(true)}<div class="report-lead">${monthlyCashFlow()}${reviewQualityView()}</div>
  <div class="explore-dashboard">${exploreSpending()}${exploreAccountPanels()}</div>

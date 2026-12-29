@@ -198,6 +198,8 @@ def create_app(config=None):
 
     sms_api.register(app, vault, mutate, body, demo)
     assistant.register(app, mutate, body, demo)
+    from . import receipts
+    receipts.register(app, vault, mutate, body, demo, origin)
 
     @app.post('/api/categories/migration/preview')
     def category_migration_preview():
@@ -268,6 +270,9 @@ def create_app(config=None):
         data.pop("statement_controls", None)
         data.pop("benefits", None)
         data.pop("_simplefin", None)
+        receipt_data=data.pop('_receipts',{})
+        data['receipt_lines']={t['id']:link['rows'] for t in data['transactions']
+            if t['account_id'] not in hidden_ids and receipts.active(t,link:=receipt_data.get('links',{}).get(t.get('id')))}
         data.pop("_sms", None)
         metal_status = metals.status(data)
         metal_status['items'] = {r['id']: r for r in allocation.inventory(data, as_of, 'USD', 'household')

@@ -273,7 +273,8 @@ def summary(data, start, end, currency):
     categories = defaultdict(Decimal)
     monthly = defaultdict(lambda: {"income": Decimal(0), "spending": Decimal(0)})
     pending, review = 0, 0
-    for t in data["transactions"]:
+    from .receipts import postings
+    for t in postings(data):
         if not start <= t["date"] <= end:
             continue
         if t["status"] == "pending":

@@ -83,7 +83,7 @@ function planActivity(id,period=budgetMonth){
   const row=r=>`<button class="sf-split" data-line="${r.key}" aria-pressed="${r.key===filter}">
    <span>${esc(r.name)}${r.count?' <small>('+r.count+')</small>':''}</span>
    ${showPlan?'<span>'+budgetMoney(r.planned)+'</span>':''}<b>${budgetMoney(future?null:r.amount/100)}</b></button>`;
-  const matches=state.transactions.filter(t=>records.has(t.id)&&(filter==='all'||records.get(t.id).key===filter)).sort((a,b)=>b.date.localeCompare(a.date));
+  const matches=planPostings().filter(t=>records.has(t.id)&&(filter==='all'||records.get(t.id).key===filter)).sort((a,b)=>b.date.localeCompare(a.date));
   body.innerHTML=`<div class="sf-breakdown ${showPlan?'':'sf-no-plan'}">
   <div class="sf-split"><span>Subcategory</span>${showPlan?'<span>Planned</span>':''}<span>Posted</span></div>
   ${row(total)}${lines.filter(r=>showPlan||r.count).map(row).join('')}</div>
@@ -94,7 +94,7 @@ function planActivity(id,period=budgetMonth){
    const d=records.get(t.id);
    const options=d.choices.length?`<select aria-label="Budget line for ${esc(t.description)}" data-refine="${esc(t.id)}">
     <option value="">Group only</option>${d.choices.map(k=>`<option value="${k}" ${d.line===k?'selected':''}>${esc(names.get(k))}</option>`).join('')}</select>`:'';
-   return `<article><button data-posting="${esc(t.id)}"><strong>${esc(t.description)}</strong>
+   return `<article><button data-posting="${esc(t.receiptParent||t.id)}"><strong>${esc(t.description)}</strong>
    <b class="${Number(t.amount)<0?'sf-outflow':''}">${planTransactionMoney(t)}</b>
    <small>${esc(t.date)} · ${esc(!options&&d.line?names.get(d.line):t.category)}</small></button>${options}</article>`;
   }).join('')||'<p class="subtle">No posted transactions for this selection.</p>'}
@@ -197,10 +197,14 @@ function simpleBudget(y,month){
  <div class="bm-line bm-labels"><span>Month</span><span>Limit</span><span>Used</span><span>Left</span></div>${tabs}</details>
  <details class="card bm-more sf-emergency" ${showEmergency?'open':''}><summary>Emergency fund</summary>${fundCard(y.emergency)}</details></div>`;
 }
+function planPostings(){
+ if(!state.receipt_lines||!Object.keys(state.receipt_lines).length)return state.transactions;
+ return state.transactions.flatMap(t=>state.receipt_lines[t.id]?.map((row,i)=>({...t,...row,id:t.id+'~'+i,receiptParent:t.id,description:row.title}))||[t]);
+}
 function simpleActivity(key){
  const s=budgetCache.data.simple,annual=simpleFunds.includes(key),mc=s.months[budgetMonth];
  const ids=new Set(Object.entries(s.months).filter(([k])=>annual?k<=budgetMonth:k===budgetMonth).flatMap(([,r])=>r.entries[key]||[]));
- const txs=state.transactions.filter(t=>ids.has(t.id)).sort((a,b)=>b.date.localeCompare(a.date));
+ const txs=planPostings().filter(t=>ids.has(t.id)).sort((a,b)=>b.date.localeCompare(a.date));
  const notes={
   everyday:'This monthly limit covers flexible spending, including food, transport, memberships, household purchases, healthcare and personal expenses. Fixed commitments and annual funds are separate.',
   travel:'Flights and accommodation share one fund. Local transport stays in everyday spending.',

@@ -239,8 +239,9 @@ function transactionDetails(t){
 function matchesActivity(t,investment){
  if(!transactionInScope(t)||investmentTransaction(t)!==investment||!inPeriod(t))return false;
  if(accountFilter&&t.account_id!==accountFilter)return false;
- if(categoryFilter&&categoryInfo(t.category).id!==categoryFilter)return false;
+ if(categoryFilter&&!(state.receipt_lines?.[t.id]||[t]).some(row=>categoryInfo(row.category).id===categoryFilter))return false;
  if(!search.trim())return true;
+ if(state.receipt_lines?.[t.id]?.some(r=>(r.title+' '+r.category).toLowerCase().includes(search.trim().toLowerCase())))return true;
  const meta=categoryInfo(t.category);
  return [t.description,t.bank_payee,t.bank_memo,t.note,t.brokerage?.symbol,t.brokerage?.action,accountName(t.account_id),t.category,meta.group?.name,meta.name].join(' ').toLowerCase().includes(search.trim().toLowerCase());
 }
@@ -274,6 +275,7 @@ function settingsView(){
  ${typeof metalsPanel==='function'?metalsPanel():''}
  ${typeof transactionTimeSettings==='function'?transactionTimeSettings():''}
  ${typeof budgetPreferences==='function'?budgetPreferences():''}
+ ${typeof receiptSettings==='function'?receiptSettings():''}
  ${typeof aiPanel==='function'?aiPanel():''}
  <section class="card"><div class="card-head"><h2>Export & backup</h2></div><div class="card-body">
  <a class="secondary" href="/api/export?scope=${reportScope}">Export transactions (CSV)</a>

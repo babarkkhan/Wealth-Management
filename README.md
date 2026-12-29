@@ -1,5 +1,7 @@
 # Wealth Management - Maal
 
+[Amazon receipts](docs/RECEIPTS.md) let you split a card charge across products and categories. Start with downloaded emails or connect a dedicated Gmail label for optional read-only sync.
+
 Maal is a self-hosted household finance app. Bring bank activity, statements and investment records into one ledger. See where your money went, compare spending with your monthly budget and check how long your cash would cover essential bills after paying off your cards.
 
 Run Maal on your computer with one owner login and encrypted storage. Start with an empty workspace and [try a small CSV](examples/activity.csv), or connect your own **SimpleFIN Bridge** account for read-only bank sync. Manual imports work without a subscription.
