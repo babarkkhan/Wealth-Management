@@ -1,4 +1,4 @@
-# Wealth Management - Maal
+# Wealth Management
 
 [Amazon receipts](docs/RECEIPTS.md) let you split a card charge across products and categories. Import downloaded emails or sync a dedicated Gmail label using read-only access. For a single owner, Google Personal mode avoids weekly testing renewals. Recheck earlier emails after parser upgrades.
 
@@ -27,8 +27,8 @@ The app uses Python, Flask and a browser interface. [Architecture](docs/ARCHITEC
 Use Git and Python 3.13. Open a terminal in a folder where you keep code. **Already have a clone?** Skip to [Upgrading](#upgrading).
 
 ```sh
-git clone https://github.com/babarkkhan/Wealth-Management-Maal.git
-cd Wealth-Management-Maal
+git clone https://github.com/babarkkhan/Wealth-Management.git
+cd Wealth-Management
 ```
 
 **Windows PowerShell**

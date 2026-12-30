@@ -1,4 +1,8 @@
-# Wealth Management - Maal changelog
+# Wealth Management changelog
+
+## 2026-12-29 - Repository rename
+
+Use the new Wealth-Management URL for fresh clones. Existing users can run `git remote set-url origin https://github.com/babarkkhan/Wealth-Management.git`. The application and storage format are unchanged.
 
 ## 2026-12-29 - Amazon orders across multiple shipments
 
