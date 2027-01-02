@@ -18,7 +18,7 @@ A card purchase, a card payment and a second copy of the purchase in a statement
 
 - **Count the purchase once.** Import previews and bank sync check for overlaps. You can keep legitimate repeats, even when the dates and amounts match.
 - **Separate payments from spending.** Maal now recognizes [common automatic payment credits](docs/SIMPLEFIN.md#automatic-card-payments) on credit cards as transfers. Check the withdrawal from your bank under **Transactions → Transfers & duplicates**.
-- **Trace a total.** Open a monthly spending amount to inspect the underlying activity. Review statement differences in **Reports → Review tools**.
+- **Trace a total.** In Reports, compare cash flow, income and net spending for the selected period. Select a spending group to see its categories. Open **Review & data quality** for receipt and balance checks or expand **Review tools** for statements and history. Preview Reports on [desktop](docs/screenshots/reports.jpg) or [mobile](docs/screenshots/reports-mobile.jpg) with amounts hidden.
 
 The app uses Python, Flask and a browser interface. [Architecture](docs/ARCHITECTURE.md) explains the single-writer ledger and import flow. The [roadmap](docs/ROADMAP.md) lists ways to extend it.
 

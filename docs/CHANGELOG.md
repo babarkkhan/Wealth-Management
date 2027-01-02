@@ -1,5 +1,9 @@
 # Wealth Management changelog
 
+## 2027-01-02 - Reports
+
+Read cash flow, income and net spending together for the selected dates. Open **Review & data quality** for transaction checks, balance differences and Amazon receipts. On phones, breakdown rows show each share below the amount. A single debt fits in one row in **Both** mode. A successful date change clears an earlier date request error.
+
 ## 2026-12-29 - Repository rename
 
 Use the new Wealth-Management URL for fresh clones. Existing users can run `git remote set-url origin https://github.com/babarkkhan/Wealth-Management.git`. The application and storage format are unchanged.

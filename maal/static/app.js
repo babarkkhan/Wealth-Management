@@ -217,7 +217,20 @@ function overviewView(){
  if(typeof wealthOverview==='function')return wealthOverview(alerts);
  return alerts+(typeof exploreSpending==='function'?exploreSpending()+exploreAccountPanels():'');
 }
-function reviewQualityView(){const counts=reviewCounts(true);return `<section class="card"><div class="card-head"><div><h2>Review & data quality</h2><p>Selected period</p></div></div><div class="card-body"><div class="row"><span>Everyday transactions</span><button class="link-button" data-action="review">${counts.everyday} to review</button></div><div class="row"><span>Investment activity</span><button class="link-button" data-action="review-investments">${counts.investments} to review</button></div><div class="row"><span>Pending · excluded from totals</span><strong>${totals.pending_count}</strong></div><p class="subtle">Net worth uses dated account balances.</p></div></section>`;}
+function reviewQualityView(tools=''){
+ const counts=reviewCounts(true);
+ const review=(name,action,n)=>`<button type="button" class="quality-row" data-action="${action}">
+  <span>${name}</span><strong>${n} to review</strong>${icon('arrow')}</button>`;
+ const open=totals.balance_differences?.some(item=>!item.reviewed);
+ return `<section class="card report-quality">
+  <div class="card-head"><h2>Review & data quality</h2></div>
+  ${review('Everyday transactions','review',counts.everyday)}
+  ${review('Investment activity','review-investments',counts.investments)}
+  <div class="quality-row"><span>Pending · excluded from totals</span><strong>${totals.pending_count}</strong></div>
+  ${typeof receiptEntry==='function'?receiptEntry():''}
+  <div class="quality-tools${open?' has-issues':''}">${balanceReview(true)}${tools}</div>
+ </section>`;
+}
 function accountsView(){return `<div class="section-actions"><p class="section-note">Hide quiet accounts from the daily view. Hidden accounts stay out of dashboards, totals, activity and exports. Bank updates continue. Use Show hidden accounts to restore visibility.</p><button class="primary" data-action="account">Add account / asset</button></div><div class="account-grid">${managementAccounts().filter(visibleAccount).map(a=>`<article class="account-card"><div class="account-top"><div><h2>${esc(a.name)}</h2><div class="subtle">${esc(a.institution)} · ${esc(a.owner)}</div></div><span class="pill">${a.type==='liability'?'Liability':'Asset'}${a.hidden?' · Hidden':''}</span></div><div class="balance">${a.balance?cash(a.balance.amount,a.currency):'Not recorded'}</div><div class="subtle">${a.balance?`Observed ${esc(a.balance.date)} · ${esc(a.balance.source)}`:'Add a dated statement balance to include this account in net worth.'}</div>${a.stale?'<p class="subtle">Older than 31 days at the report date.</p>':''}${a.balance?.zakatable!==undefined?`<p class="subtle">Owner-entered zakatable value: ${cash(a.balance.zakatable,a.currency)}</p>`:''}<div class="account-actions"><button class="secondary" data-action="ws-owner" data-id="${a.id}">Ownership & transfers</button><button class="secondary" data-action="balance" data-id="${a.id}">Record balance</button><button class="link-button" data-action="visibility" data-id="${a.id}">${a.hidden?'Show in daily view':'Hide from daily view'}</button></div></article>`).join('')}</div>${!state.accounts.length?empty('No accounts yet','Start with one bank account or asset.','account','Add account'):!managementAccounts().length?empty('No accounts in this view','Choose Household above, or assign an account to this owner.'):!managementAccounts().some(visibleAccount)?empty('Your accounts are hidden','Select Show hidden accounts above to view or restore them.'):''}`;}
 function transactionSummary(t){
  const note=t.note?`<small class="transaction-note">${esc(t.note)}</small>`:'';
@@ -394,8 +407,20 @@ document.addEventListener('submit',async e=>{
  }catch(err){formError(err);}finally{if(button)button.disabled=false;}
 });
 $('#close-modal').addEventListener('click',()=>typeof requestDialogClose==='function'?requestDialogClose():closeModal());$('#open-import').addEventListener('click',()=>importModal());$('#add-transaction').addEventListener('click',()=>transactionModal());
-$('#period').addEventListener('change',async e=>{updateReportControls();if(e.target.value==='custom')return;setPeriod(e.target.value);try{await refresh();}catch(error){announce(error.message,true);}});
-$('#apply-period').addEventListener('click',async()=>{pageNumber=0;selected.clear();try{await refresh();}catch(e){announce(e.message,true);}});
+async function refreshPeriod(){
+ const notice=$('#notice');
+ const request=refresh(),generation=refreshGeneration;
+ try{
+  await request;
+  if(generation===refreshGeneration&&notice.classList.contains('period-error'))announce('');
+ }catch(error){
+  if(generation!==refreshGeneration)return;
+  announce(error.message,true);
+  notice.classList.add('period-error');
+ }
+}
+$('#period').addEventListener('change',e=>{updateReportControls();if(e.target.value==='custom')return;setPeriod(e.target.value);return refreshPeriod();});
+$('#apply-period').addEventListener('click',()=>{pageNumber=0;selected.clear();return refreshPeriod();});
 updateAmountPrivacy();
 $('#end').value=localDate();$('#start').value=localDate().slice(0,7)+'-01';
 document.addEventListener('DOMContentLoaded',()=>{if(typeof restoreViewPreferences==='function')restoreViewPreferences();return refresh().catch(e=>{$('#content').innerHTML=empty('Workspace unavailable',e.message);announce(e.message,true);});});

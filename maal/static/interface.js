@@ -102,6 +102,11 @@ render=function(){
  const family=uiPageFamily(page);
  document.querySelectorAll('.sidebar .nav').forEach(b=>{const active=b.dataset.page===(['review','matching','banks','imports','historyReview','statements'].includes(page)?family:page);b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});
  $('#report-filters').classList.toggle('hidden',!['overview','transactions','investments','accounts','planning','reports'].includes(page));
+ document.querySelector('#report-range')?.remove();
+ if(page==='reports'&&totals.start&&totals.end&&$('#period').value!=='custom'){
+  const range=wealthDate(totals.start,totals.start.slice(0,4)!==totals.end.slice(0,4))+' – '+wealthDate(totals.end,true);
+  $('#report-filters').insertAdjacentHTML('beforeend',`<span id="report-range">${esc(range)}</span>`);
+ }
  const syncStatus=$('#home-sync-status');
  if(syncStatus){syncStatus.classList.toggle('hidden',page!=='overview');syncStatus.textContent=uiHomeSyncStatus();syncStatus.title='Last successful fetch into Maal. Bank data may update less frequently.';}
  $('#subtitle').classList.add('hidden');$('#eyebrow').classList.add('hidden');
@@ -267,22 +272,31 @@ function monthlyCashFlow(){
   const net=(Math.round(Number(m.income)*100)-Math.round(Number(m.spending)*100))/100;
   return `<div class="flow-row"><strong>${fmt.format(new Date(m.month+'-01T12:00:00Z'))}</strong><span>${cash(m.income)}</span><span>${cash(m.spending)}</span><strong class="${net<0?'outflow':'positive'}">${cash(net)}</strong></div>`;
  };
- return `<section class="card"><div class="card-head"><h2>Monthly cash flow</h2></div><div class="card-body">
-  ${payControls(view)}
-  <div class="flow-total">${view.estimate&&includePay?'Estimated cash flow':'Net cash flow'} <strong>${cash(view.cash_flow)}</strong></div>
-  <div class="flow-row subtle"><span>Month</span><span>Income</span><span>Net spending</span><span>Cash flow</span></div>
+ const estimated=view.estimate&&includePay;
+ const large=[view.cash_flow,view.income,totals.spending].some(n=>Math.abs(Number(n))>=1e6);
+ return `<section class="card report-cash"><div class="card-head"><h2>Monthly cash flow</h2></div>
+  <dl class="flow-metrics${large?' large-values':''}">
+   <div class="flow-net"><dt>${estimated?'Estimated cash flow':'Net cash flow'}</dt>
+    <dd class="${Number(view.cash_flow)<0?'outflow':'positive'}">${cash(view.cash_flow)}</dd></div>
+   <div><dt>${estimated?'Estimated income':'Income'}</dt><dd>${cash(view.income)}</dd></div>
+   <div><dt>Net spending</dt><dd>${cash(totals.spending)}</dd></div>
+  </dl>
+  <div class="card-body">${payControls(view)}
+  ${rows.length?'<div class="flow-row subtle"><span>Month</span><span>Income</span><span>Net spending</span><span>Cash flow</span></div>':''}
   ${rows.slice(0,6).map(monthRow).join('')||'<p>No classified activity in this period.</p>'}
   ${rows.length>6?`<details class="older-months"><summary>Earlier months (${rows.length-6})</summary>${rows.slice(6).map(monthRow).join('')}</details>`:''}
  </div></section>`;
 }
-extraViews.reports=()=>`<div class="report-context"><span>${esc(totals.start)} – ${esc(totals.end)}</span><span>${esc(whoLabels[reportScope]||'Household')}</span></div>
- ${typeof receiptEntry==='function'?receiptEntry():''}
- ${totals.spending_partial?'<p class="warning">Some historical amounts are unavailable. Reported totals are partial.</p>':''}
- ${balanceReview(true)}<div class="report-lead">${monthlyCashFlow()}${reviewQualityView()}</div>
- <div class="explore-dashboard">${exploreSpending()}${exploreAccountPanels()}</div>
- <details class="card report-tools"><summary>Review tools</summary><div class="card-body section-actions">
- <button class="secondary" data-page="statements">Statements &amp; benefits</button>
- <button class="secondary" data-page="historyReview">History review</button></div></details>`;
+extraViews.reports=()=>{
+ const tools=`<details class="report-tools"><summary>Review tools</summary><div class="section-actions">
+  <button class="secondary" data-page="statements">Statements &amp; benefits</button>
+  <button class="secondary" data-page="historyReview">History review</button></div></details>`;
+ return `${totals.spending_partial?'<p class="warning">Some historical amounts are unavailable. Reported totals are partial.</p>':''}
+  <div class="report-lead">
+   <div class="report-column">${monthlyCashFlow()}${exploreSpending()}</div>
+   <div class="report-column">${reviewQualityView(tools)}${exploreAccountPanels()}</div>
+  </div>`;
+};
 
 document.addEventListener('click',async e=>{
  const detail=e.target.closest('[data-view-category]');

@@ -19,6 +19,15 @@ assert(html.includes('Mark reviewed')&&html.includes('private-value">2.00%'));
 run('totals.balance_differences[0].reviewed=true');
 assert.equal(run('balanceReview()'),'');
 assert.match(run('balanceReview(true)'),/Reviewed investment balances/);
+html=run("reviewQualityView('<details>Review tools</details>')");
+assert.match(html,/data-action="review"/);
+assert.match(html,/data-action="review-investments"/);
+assert.match(html,/Reviewed investment balances/);
+assert.match(html,/Review tools/);
+assert(!html.includes('has-issues'));
+run('totals.balance_differences[0].reviewed=false');
+assert.match(run('reviewQualityView()'),/has-issues/);
+run('totals.balance_differences[0].reviewed=true');
 
 run("Object.assign(totals.balance_differences[0],{reconciled:true,origin:'Performance',source:'Account history'})");
 html=run('balanceReview(true)');

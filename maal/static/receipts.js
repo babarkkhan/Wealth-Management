@@ -1,7 +1,7 @@
 'use strict';
 function receiptEntry(){
  const n=state.receipt_review_count;
- return reportScope==='household'?`<div class="rc-entry"><button class="secondary" data-rc="list">Amazon receipts${n?' · '+n+' to review':''}</button></div>`:'';
+ return reportScope==='household'?`<button type="button" class="quality-row" data-rc="list"><span>Amazon receipts</span><strong>${n?n+' to review':'View'}</strong>${icon('arrow')}</button>`:'';
 }
 function receiptSettings(){
  return '<section class="card"><div class="card-head"><h2>Amazon receipts</h2><button class="link-button" data-rc="settings">Manage Gmail</button></div></section>';
