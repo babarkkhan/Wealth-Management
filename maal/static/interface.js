@@ -103,7 +103,16 @@ render=function(){
  document.querySelectorAll('.sidebar .nav').forEach(b=>{const active=b.dataset.page===(['review','matching','banks','imports','historyReview','statements'].includes(page)?family:page);b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});
  $('#report-filters').classList.toggle('hidden',!['overview','transactions','investments','accounts','planning','reports'].includes(page));
  document.querySelector('#report-range')?.remove();
- if(page==='reports'&&totals.start&&totals.end&&$('#period').value!=='custom'){
+ document.querySelector('#account-create')?.remove();
+ document.querySelector('#report-filters [data-invest-file]')?.remove();
+ const lots=page==='investments'&&document.querySelector('#content .section-actions>[data-invest-file]');
+ if(lots?.parentElement){
+  const actions=lots.parentElement;
+  $('#report-filters').append(lots);
+  if(!actions.childElementCount)actions.remove();
+ }
+ if(page==='accounts')$('#report-filters').insertAdjacentHTML('beforeend',`<button id="account-create" class="primary" data-ui-add-account>${icon('accounts')} Add account</button>`);
+ if(['reports','transactions','investments'].includes(page)&&totals.start&&totals.end&&$('#period').value!=='custom'){
   const range=wealthDate(totals.start,totals.start.slice(0,4)!==totals.end.slice(0,4))+' – '+wealthDate(totals.end,true);
   $('#report-filters').insertAdjacentHTML('beforeend',`<span id="report-range">${esc(range)}</span>`);
  }
@@ -136,6 +145,7 @@ function emptyActivity(){
  if(reviewOnly||activityMode==='pending')return `<div class="empty"><h2>${reviewOnly?'Nothing to review':'No pending transactions'}</h2><button class="secondary" data-ui-all>Show all activity</button></div>`;
  return $('#period').value==='all'?empty('No activity yet','Import a statement or add a transaction.','new-transaction','Add transaction'):empty('No activity in this period','Try a wider date range.','all-history','Show all history');
 }
+const openFilters=new Set();
 const activitySizes=['100','200','300','all'];
 let activitySize='100';
 try{
@@ -155,12 +165,16 @@ transactionsView=function(){
  let lastDate='',rows='';
  for(const t of list){if(lastDate!==t.date){lastDate=t.date;rows+=`<div class="activity-date">${new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(t.date+'T12:00:00Z'))}</div>`;}rows+=uiTransactionRow(t);}
  const issueCount=visibleBankQueue();
+ const filterCount=[accountFilter,categoryFilter,investment&&(reviewOnly||activityMode==='pending')].filter(Boolean).length;
  return `${!investment&&reviewOnly&&issueCount?`<div class="attention-strip">${icon('banks')}<span>${issueCount} bank records also need mapping or duplicate review.</span><button class="link-button" data-page="banks">Review bank issues ${icon('arrow')}</button></div>`:''}
  <section class="activity-workspace" tabindex="-1" aria-label="${investment?'Investment':'Everyday'} transactions"><div class="activity-tools">
  <label class="search-field">${icon('search')}<input id="search-transactions" type="search" value="${esc(search)}" placeholder="Search transactions" aria-label="Search transactions"></label>
+ <button type="button" class="secondary filter-switch" aria-controls="activity-filters" aria-expanded="${openFilters.has(page)}" data-filter-switch>Filters${filterCount?' · '+filterCount:''}</button>
+ <div id="activity-filters" class="activity-filters">
  <select id="transaction-account" aria-label="Filter by account"><option value="">All ${investment?'investment ':''}accounts</option>${candidates.map(a=>`<option value="${a.id}" ${accountFilter===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
  <select id="transaction-category" aria-label="Filter by category">${categoryOptions()}</select>
  ${investment?`<select id="review-filter" aria-label="Review status"><option value="all">All activity</option><option value="review" ${reviewOnly?'selected':''}>Needs review</option><option value="pending" ${activityMode==='pending'?'selected':''}>Pending</option></select>`:''}
+ </div>
  <details class="activity-options"><summary aria-label="Transaction options">Options</summary><div><a href="/api/export?scope=${reportScope}">Export ownership view (all dates)</a><button class="link-button" data-action="new-transaction">Add transaction manually</button><p>Charges and outflows are negative. Refunds are positive. Card payments are transfers, not additional spending.</p></div></details></div>
  <div class="selection-bar">${search||categoryFilter||accountFilter?'<button class="link-button reset-filters" data-ui-reset>Clear filters</button>':''}<label class="inline-check"><input id="select-page" type="checkbox" ${list.length&&list.every(t=>selected.has(t.id))?'checked':''} ${!list.length?'disabled':''}>Select page</label><span id="selection-count">${selected.size?selected.size+' selected':activityCount(all.length)}</span><button class="primary ${selected.size?'':'hidden'}" data-action="bulk" ${selected.size?'':'disabled'}>Assign category (${selected.size})</button><button class="link-button ${selected.size?'':'hidden'}" data-ui-clear-selection>Clear selection</button>
  <label class="activity-size">Rows<select id="activity-page-size" aria-label="Transactions per page">${activitySizes.map(v=>`<option value="${v}" ${activitySize===v?'selected':''}>${v==='all'?'All':v}</option>`).join('')}</select></label></div>
@@ -172,16 +186,26 @@ transactionsView=function(){
 const uiBaseUpdateSelection=updateSelection;
 updateSelection=function(){uiBaseUpdateSelection();const b=$('[data-action="bulk"]');if(b)b.textContent=`Assign category (${selected.size})`;const n=$('#selection-count');if(n)n.textContent=selected.size?`${selected.size} selected`:activityCount(filteredTransactions().length);document.querySelector('[data-ui-clear-selection]')?.classList.toggle('hidden',!selected.size);document.querySelectorAll('[data-tx-row]').forEach(r=>r.classList.toggle('is-selected',selected.has(r.dataset.txRow)));};
 
-function uiAccountRow(a){return `<article class="account-line"><button class="account-identity" data-ui-account="${a.id}">${bankBadge(a)}<span><strong>${esc(a.name)}</strong><small>${esc(a.institution)} · ${esc(label(a.bank_type||a.type))}${a.hidden?' · Hidden':''}</small></span></button><button class="account-line-balance" data-ui-account="${a.id}"><strong>${a.balance?cash(a.type==='liability'?-Number(a.balance.amount):a.balance.amount,a.currency):'Add a balance'}</strong><small>${a.balance?`As of ${esc(a.balance.date)}${a.stale?' · Update needed':''}`:'Not included in net worth yet'}</small></button><button class="icon-button" data-ui-account="${a.id}" aria-label="Manage ${esc(a.name)}">${icon('arrow')}</button></article>`;}
+function uiAccountRow(a){
+ const debt=a.type==='liability',balance=a.balance;
+ const amount=balance?cash(debt?-Number(balance.amount):balance.amount,a.currency):'Add a balance';
+ const date=balance?.date?'As of '+wealthDate(balance.date,true):'No balance recorded';
+ const meta=[a.institution,label(a.bank_type||a.type),a.hidden?'Hidden':''].filter(Boolean).join(' · ');
+ return `<button type="button" class="account-line" data-ui-account="${esc(a.id)}">
+  <span class="account-identity">${bankBadge(a)}<span><strong>${esc(a.name)}</strong><small>${esc(meta)}</small></span></span>
+  <span class="account-line-balance ${debt&&Number(balance?.amount)>0?'debt':''}"><strong>${amount}</strong>
+   <small>${esc(date)}${balance&&a.stale?' · <b>Update needed</b>':''}</small></span>
+  ${icon('arrow')}</button>`;
+}
 accountsView=function(){
  const managed=managementAccounts(),accounts=managed.filter(visibleAccount),archived=managed.filter(a=>a.archived&&inScope(a));
  const group=a=>isInvestmentAccount(a)?'Investments':a.bank_type==='credit'?'Credit cards':['checking','savings','debit'].includes(a.bank_type)?'Bank accounts':'Other assets & debts';
  const sections=['Bank accounts','Credit cards','Investments','Other assets & debts'].map(title=>{
   const list=accounts.filter(a=>group(a)===title);
-  return list.length?`<section class="card account-section"><div class="card-head"><h2>${title}</h2></div>${list.map(uiAccountRow).join('')}</section>`:'';
+  return list.length?`<section class="card account-section"><div class="card-head"><h2>${title}</h2><span class="account-count">${list.length} account${list.length===1?'':'s'}</span></div>${list.map(uiAccountRow).join('')}</section>`:'';
  }).join('');
  return `<div class="account-list">
- <div class="account-actions"><button class="primary" data-ui-add-account>${icon('accounts')} Add account</button></div>
+
  ${sections||empty('No visible accounts',managed.length?'Check your filters or restore an archived account.':'Connect a bank or add an account manually.')}
  ${archived.length?`<details class="card archived-setup"><summary>Archived setup accounts</summary><div class="card-body">
  ${archived.map(a=>`<div class="archive-line"><span>${esc(a.name)}</span><button class="secondary" data-ui-archive="${a.id}" data-archived="false">Restore</button><button class="link-button remove-setup" data-ui-delete="${a.id}">Delete</button></div>`).join('')}</div></details>`:''}</div>`;
@@ -189,7 +213,7 @@ accountsView=function(){
 function uiAccountDetail(id){
  const a=managementAccounts().find(a=>a.id===id);if(!a)return;
  const feed=state.simplefin?.accounts?.find(f=>state.simplefin.mapping?.[f.key]?.account_id===id);
- modal(a.name,`<div class="drawer-account-heading">${bankBadge(a)}<div><span>${esc(label(a.bank_type||a.type))}</span><strong>${a.balance?cash(a.balance.amount,a.currency):'Balance not recorded'}</strong><small>${a.balance?'As of '+esc(a.balance.date)+' · '+esc(a.balance.simplefin_id&&['ira','brokerage'].includes(a.bank_type)?'SimpleFIN (provisional)':a.balance.source||'Recorded balance'):'Add a dated balance to include this account in net worth.'}</small></div></div><div class="detail-facts"><div><span>Institution</span><strong>${esc(a.institution)}</strong></div><div><span>Owner</span><strong>${esc(whoLabels[accountOwner(a)])}</strong></div><div><span>Connection</span><strong>${feed?'SimpleFIN · syncing':'Manual / statement history'}</strong></div><div><span>Daily visibility</span><strong>${a.hidden?'Hidden · excluded from views and totals':'Visible'}</strong></div></div><div class="account-detail-actions">${a.hidden?'<p class="help">Unhide this account to view its activity in other tabs. Syncing continues.</p>':`<button class="primary" data-ui-account-activity="${id}">View activity ${icon('arrow')}</button>`}<button class="secondary" data-action="balance" data-id="${id}">Record balance</button><button class="secondary" data-action="ws-owner" data-id="${id}">Edit account</button><button class="secondary" data-action="visibility" data-id="${id}">${a.hidden?'Show in daily views':'Hide from daily views'}</button>${!feed&&!state.transactions.some(t=>t.account_id===id)&&!(state.balances||[]).some(b=>b.account_id===id)?`<button class="secondary" data-ui-archive="${id}" data-archived="true">Archive unused account</button>`:''}${feed?`<button class="link-button" data-action="bank-map" data-id="${feed.key}">Review bank mapping</button>`:''}</div>`);
+ modal(a.name,`<div class="drawer-account-heading">${bankBadge(a)}<div><span>${esc(label(a.bank_type||a.type))}${a.type==='liability'&&a.balance?' · Liability balance':''}</span><strong>${a.balance?cash(a.balance.amount,a.currency):'Balance not recorded'}</strong><small>${a.balance?'As of '+wealthDate(a.balance.date,true)+' · '+esc(a.balance.simplefin_id&&['ira','brokerage'].includes(a.bank_type)?'SimpleFIN (provisional)':a.balance.source||'Recorded balance'):'Add a dated balance to include this account in net worth.'}</small></div></div><div class="detail-facts"><div><span>Institution</span><strong>${esc(a.institution)}</strong></div><div><span>Owner</span><strong>${esc(whoLabels[accountOwner(a)])}</strong></div><div><span>Connection</span><strong>${feed?'SimpleFIN · syncing':'Manual / statement history'}</strong></div><div><span>Daily visibility</span><strong>${a.hidden?'Hidden · excluded from views and totals':'Visible'}</strong></div></div><div class="account-detail-actions">${a.hidden?'<p class="help">Unhide this account to view its activity in other tabs. Syncing continues.</p>':`<button class="primary" data-ui-account-activity="${id}">View activity ${icon('arrow')}</button>`}<button class="secondary" data-action="balance" data-id="${id}">Record balance</button><button class="secondary" data-action="ws-owner" data-id="${id}">Edit account</button><button class="secondary" data-action="visibility" data-id="${id}">${a.hidden?'Show in daily views':'Hide from daily views'}</button>${!feed&&!state.transactions.some(t=>t.account_id===id)&&!(state.balances||[]).some(b=>b.account_id===id)?`<button class="secondary" data-ui-archive="${id}" data-archived="true">Archive unused account</button>`:''}${feed?`<button class="link-button" data-action="bank-map" data-id="${feed.key}">Review bank mapping</button>`:''}</div>`);
  $('#modal').classList.add('detail-drawer');
 }
 function uiAddAccount(){modal('Add an account',`<p class="help">Choose how you want to bring this account into Maal.</p><div class="setup-choices"><button class="setup-choice" data-ui-connect>${icon('banks')}<span><strong>Connect a bank</strong><small>Check SimpleFIN automatically about every 2 hours.</small></span>${icon('arrow')}</button><button class="setup-choice" data-action="account">${icon('accounts')}<span><strong>Add manually</strong><small>Bank account, credit card, investment or other asset.</small></span>${icon('arrow')}</button><button class="setup-choice" data-action="import">${icon('imports')}<span><strong>Import statements</strong><small>Bring in PDFs, spreadsheets or CSV history.</small></span>${icon('arrow')}</button></div>`);}
@@ -248,7 +272,7 @@ transactionModal=function(id){
  const at=uiDrawerIds.indexOf(id);
  f.querySelector(':scope > .help')?.remove();
  if(typeof receiptDrawer==='function')f.insertAdjacentHTML('afterbegin',receiptDrawer(t));
- f.insertAdjacentHTML('afterbegin',`<div class="transaction-hero"><span class="merchant-icon">${categoryIcon(categoryInfo(t.category))}</span><strong>${uiSignedCash(t)}</strong><h2>${esc(t.description)}</h2><p>${esc(a.name)} · ${esc(t.date)}</p><span class="activity-status ${needsReview(t)?'needs-attention':''}">${esc(uiStatus(t))}</span></div>${uiTransactionTimes(t)}${uiReviewReason(t)?`<p class="attention-strip">${esc(uiReviewReason(t))}</p>`:''}<div class="drawer-navigation"><button type="button" class="secondary" data-ui-tx-step="-1" ${at<=0?'disabled':''}>← Previous</button><span>${at+1} of ${uiDrawerIds.length}</span><button type="button" class="secondary" data-ui-tx-step="1" ${at>=uiDrawerIds.length-1?'disabled':''}>Next →</button></div>`);
+ f.insertAdjacentHTML('afterbegin',`<div class="transaction-hero"><span class="merchant-icon">${categoryIcon(categoryInfo(t.category))}</span><strong>${uiSignedCash(t)}</strong><h2>${esc(t.description)}</h2><p>${esc(a.name)} · ${wealthDate(t.date,true)}</p><span class="activity-status ${needsReview(t)?'needs-attention':''}">${esc(uiStatus(t))}</span></div>${uiTransactionTimes(t,true)}${uiReviewReason(t)?`<p class="attention-strip">${esc(uiReviewReason(t))}</p>`:''}<div class="drawer-navigation"><button type="button" class="secondary" data-ui-tx-step="-1" ${at<=0?'disabled':''}>← Previous</button><span>${at+1} of ${uiDrawerIds.length}</span><button type="button" class="secondary" data-ui-tx-step="1" ${at>=uiDrawerIds.length-1?'disabled':''}>Next →</button></div>`);
  const sources=t.sources||[],sourceNames=sources.map(s=>s.kind==='file'?((state.imports||[]).find(b=>b.id===s.import_id)?.filename||'Statement import'):s.kind==='bank'?'Bank connection':s.kind==='sms'?'Legacy SAB SMS':'Manual');
  f.querySelector('.form-actions').insertAdjacentHTML('beforebegin',`<details class="source-details"><summary>Original record & source</summary><p><strong>Original description</strong><br>${privateText(t.description)}</p><p>${esc([...new Set(sourceNames)].join(' · ')|| (t.simplefin_id?'Bank connection':t.import_id?'Statement import':'Manual entry'))}</p>${t.classification_source?`<p>Classification: ${esc(t.classification_source)}</p>`:''}${(state.audit||[]).filter(e=>e.id===id).slice(-5).reverse().map(e=>`<small>${esc(e.at)} · ${esc(label(e.action))}</small>`).join('')}</details>`);
  uiEnhanceCategoryForm(f);uiDrawerSnapshot=uiFormSnapshot(f);
@@ -301,6 +325,14 @@ extraViews.reports=()=>{
 document.addEventListener('click',async e=>{
  const detail=e.target.closest('[data-view-category]');
  if(detail){openActivity('transactions',{category:detail.dataset.viewCategory});return;}
+ const filterSwitch=e.target.closest('[data-filter-switch]');
+ if(filterSwitch){
+  if(openFilters.has(page))openFilters.delete(page);else openFilters.add(page);
+  filterSwitch.setAttribute('aria-expanded',String(openFilters.has(page)));
+  return;
+ }
+ const menu=$('.activity-options[open]');
+ if(menu?.open&&!menu.contains(e.target))menu.open=false;
  const tab=e.target.closest('[data-ui-tab]');
  if(tab){const id=tab.dataset.uiTab;if(['all','attention','pending'].includes(id)){if(page!=='transactions'){openActivity('transactions',{review:id==='attention',mode:id==='pending'?'pending':'all'});return;}activityMode=id==='pending'?'pending':'all';reviewOnly=id==='attention';pageNumber=0;selected.clear();clearTimeout(searchTimer);render();}else setPage(id==='merchants'?'review':id==='transfers'?'matching':id);return;}
  if(e.target.closest('[data-ui-reset]')){
@@ -387,10 +419,14 @@ function uiFormatSourceTime(value){
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)||Number.isNaN(Date.parse(value)))return null;
  return new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'long',timeZone:uiTimeZone()}).format(new Date(value));
 }
-function uiTransactionTimes(t){
+function uiTransactionTimes(t,compact=false){
  const sources=t.sources?.length?t.sources:[{kind:t.simplefin_id?'bank':t.import_id?'file':'manual',snapshot:t}];
  const times=field=>[...new Set(sources.map(s=>uiFormatSourceTime(s.latest?.[field]??s.snapshot?.[field])).filter(Boolean))];
  const occurred=times('occurred_at'),posted=times('posted_at');
  const values=items=>items.length?items.map(esc).join('<br>'):'Time unavailable';
- return `<section class="transaction-times" aria-label="Transaction timing">${uiTimeZoneControl()}<div class="detail-facts"><div><span>Occurred</span><strong>${values(occurred)}</strong></div><div><span>Posted</span><strong>${values(posted)}</strong></div></div><p class="help">${occurred.length||posted.length?'Times supplied by the source, displayed in your selected timezone. Banks may use a default time for date-only records. Posting time is separate from purchase time.':'The source has not supplied a time. A future bank sync may fill this in; date-only statements cannot.'}</p></section>`;
+ const panel=`<section class="transaction-times" aria-label="Transaction timing">${uiTimeZoneControl()}<div class="detail-facts"><div><span>Occurred</span><strong>${values(occurred)}</strong></div><div><span>Posted</span><strong>${values(posted)}</strong></div></div><p class="help">${occurred.length||posted.length?'Times supplied by the source, displayed in your selected timezone. Banks may use a default time for date-only records. Posting time is separate from purchase time.':'The source has not supplied a time. A future bank sync may fill this in; date-only statements cannot.'}</p></section>`;
+ if(compact&&!occurred.length&&!posted.length){
+  return `<details class="missing-times"><summary>Transaction times unavailable</summary>${panel}</details>`;
+ }
+ return panel;
 }

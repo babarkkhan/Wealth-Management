@@ -12,6 +12,8 @@ Run Maal on your computer with one owner login and encrypted storage. Start with
 
 ![Transaction list with fictional merchants and amounts hidden](docs/screenshots/activity.jpg)
 
+Start on [Overview](docs/screenshots/overview.jpg) to compare net worth and cash flow, then open recent activity. On a phone, tap [Filters](docs/screenshots/transactions-mobile.jpg) next to search to narrow transactions by account or category. Select a [balance row](docs/screenshots/balances.jpg) for account details and activity.
+
 ## How Maal keeps spending accurate
 
 A card purchase, a card payment and a second copy of the purchase in a statement can all appear in the same month. Maal keeps the original records separate from the decisions you make about them.
@@ -142,7 +144,7 @@ In **Plans & history**, create a **Planned income** record with **Work income**,
 
 **Accounts → Archived setup accounts** offers Restore and Delete. Confirm deletion only for an unused account. Linked records prevent deletion. A disconnected phone mapping for that account is removed with it.
 
-![Account groups and archive controls on a phone with amounts hidden](docs/screenshots/accounts.jpg)
+![Account groups and balance dates on a phone with amounts hidden](docs/screenshots/accounts.jpg)
 
 ## Check statements and track benefits
 

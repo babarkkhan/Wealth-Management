@@ -146,9 +146,8 @@ function worthChart(points){
  const scale=new Set(levels).size===3?levels.map(v=>`<span>${v}</span>`).join(''):'';
  return `<div class="worth-graph"><div class="worth-scale" aria-hidden="true">${scale}</div><div class="worth-plot" tabindex="0" role="slider" aria-label="${points[0].parts?'Account subtotal history':'Net worth history'}" aria-valuemin="1" aria-valuemax="${points.length}" aria-valuenow="${points.length}" aria-valuetext="${points.at(-1).date}, $${points.at(-1).value}">
  <svg viewBox="0 0 600 165" preserveAspectRatio="none" aria-hidden="true">
- <defs><linearGradient id="worth-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#16bb8a" stop-opacity=".22"/><stop offset="100%" stop-color="#1bb485" stop-opacity=".01"/></linearGradient></defs>
- <path d="M8 20H592M8 62H592M8 104H592M8 146H592" stroke="#dce6e5" stroke-dasharray="3 5" fill="none"/>
- <path d="${path} L592 165H8Z" fill="url(#worth-fill)"/><path d="${path}" stroke="#078669" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+ <path d="M8 20H592M8 82H592M8 144H592" stroke="#dce6e5" stroke-dasharray="3 5" fill="none"/>
+ <path d="${path} L592 165H8Z" fill="#08785f" fill-opacity=".06"/><path d="${path}" stroke="#078669" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
  <line class="worth-guide" x1="592" x2="592" y1="0" y2="165" stroke="#669f90" stroke-dasharray="4 4"/>
  <circle class="worth-dot" cx="592" cy="${end[1]}" r="5.5" stroke="white" stroke-width="3" fill="#078669"/></svg>
  <output class="worth-tip" hidden></output></div></div>
@@ -224,7 +223,7 @@ function wealthOverview(alerts){
  const liabilities=t.accounts.filter(a=>!a.archived&&a.type==='liability');
  const debtKnown=known&&liabilities.every(a=>a.converted!=null);
  const view=payView(t),estimated=view.estimate&&includePay;
- const stats=[['rise',estimated?'Estimated income':'Income',view.income],['fall','Net spending',t.spending],['flow',estimated?'Estimated cash flow':'Net cash flow',view.cash_flow]];
+ const periodLabel=estimated?'Estimated cash flow':'Net cash flow';
  return `<div class="wealth-grid"><section class="card worth" aria-label="Financial summary">
  <div class="worth-top"><h2>${hasMetals?'Net worth':'Account net worth'}${t.net_worth_partial||t.metal_partial?' · partial':''}</h2><button class="link-button" data-page="accounts">Accounts ${icon('arrow')}</button></div>
  <div class="worth-value">${cash(hasMetals?t.total_net_worth:known?t.net_worth:null)}</div>
@@ -235,9 +234,20 @@ function wealthOverview(alerts){
  <div><span>Gold &amp; silver</span><strong>${cash(t.metal_value)}</strong></div>`:''}
  <small>As of ${wealthDate(t.end,true)}${t.metal_manual?' · '+t.metal_manual+' manual metal valuation'+(t.metal_manual===1?'':'s'):''}${t.metal_partial?' · Missing metal prices':''}</small>
  </div>
- </section>${exploreAccountPanels(false,'asset')}
- <section class="wealth-flow" aria-label="Period totals">${payControls(view)}${stats.map(([key,name,amount])=>`<button class="card flow-card" data-page="reports"><span class="flow-icon ${key}">${icon(key)}</span><span><span>${name}${t.spending_partial?' · partial':''}</span><strong>${cash(amount)}</strong></span>${icon('arrow')}</button>`).join('')}</section>
- ${alerts}${recentActivity()}${exploreSpending()}${homeDebt()}</div>`;
+ </section>
+ <div class="home-side">
+  <section class="card home-summary report-cash" aria-label="Period totals">
+   <button class="home-totals" data-page="reports">
+    <span class="home-net"><span>${periodLabel}${t.spending_partial?' · partial':''} ${icon('arrow')}</span>
+     <strong class="${Number(view.cash_flow)<0?'outflow':'positive'}">${cash(view.cash_flow)}</strong></span>
+    <span><span>${estimated?'Estimated income':'Income'}${t.spending_partial?' · partial':''}</span><strong>${cash(view.income)}</strong></span>
+    <span><span>Net spending${t.spending_partial?' · partial':''}</span><strong>${cash(t.spending)}</strong></span>
+   </button>
+   ${payControls(view)}
+  </section>
+  ${alerts}${recentActivity()}
+ </div>
+ ${exploreSpending()}${exploreAccountPanels(false,'asset')}${homeDebt()}</div>`;
 }
 
 

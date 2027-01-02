@@ -279,23 +279,25 @@ function settingsView(){
   <button data-settings-tab="logs" aria-pressed="${logs}">Logs</button></div>
   <span class="build-label">Maal · Version ${esc(appRelease||'local')}</span></div>`;
  if(logs)return tabs+settingsLogs();
- return tabs+`<div class="settings-grid">
+ return tabs+`<div class="settings-grid"><div class="settings-group">
  <section class="card"><div class="card-head"><h2>Account</h2>
  ${state.demo?'<span>Demo</span>':'<button class="secondary" data-action="logout">Sign out</button>'}</div>
  <div class="card-body"><strong>${esc(state.owner)}</strong><p>${state.demo?'This is a local demo.':'Sign out when you finish using Maal.'}</p>
  <div class="settings-row"><span>Bank connections</span><button class="link-button" ${state.simplefin?.connected?'data-page="banks">Manage banks':'data-ui-connect>Connect bank'}</button></div>
  <div class="settings-row"><span>Automatic transfers · ${automatic?'On':'Off'}</span><button class="link-button" data-action="ws-automatic" data-id="">${automatic?'Pause pairing':'Enable pairing'}</button></div></div></section>
- ${typeof metalsPanel==='function'?metalsPanel():''}
  ${typeof transactionTimeSettings==='function'?transactionTimeSettings():''}
  ${typeof budgetPreferences==='function'?budgetPreferences():''}
- ${typeof receiptSettings==='function'?receiptSettings():''}
- ${typeof aiPanel==='function'?aiPanel():''}
  <section class="card"><div class="card-head"><h2>Export & backup</h2></div><div class="card-body">
  <a class="secondary" href="/api/export?scope=${reportScope}">Export transactions (CSV)</a>
  <p>All dates, visible accounts only · ${esc(label(reportScope))}</p>
  <a class="secondary" href="/api/backup">Download encrypted backup</a>
  <p>Includes the entire household workspace and hidden accounts. Store the recovery key separately.</p>
- <details><summary>Restoring a backup</summary><p>Keep your recovery key separate from your backup. A server administrator needs both to restore your workspace.</p></details></div></section></div>`;
+ <details><summary>Restoring a backup</summary><p>Keep your recovery key separate from your backup. A server administrator needs both to restore your workspace.</p></details></div></section>
+ </div><div class="settings-group">
+ ${typeof receiptSettings==='function'?receiptSettings():''}
+ ${typeof aiPanel==='function'?aiPanel():''}
+ ${typeof metalsPanel==='function'?metalsPanel():''}
+ </div></div>`;
 }
 function logTime(date){
  return date.toLocaleString('en-US',{timeZone:typeof uiTimeZone==='function'?uiTimeZone():'America/New_York',timeZoneName:'short'});

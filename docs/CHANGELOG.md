@@ -1,5 +1,12 @@
 # Wealth Management changelog
 
+## 2027-01-02 - Everyday workspace
+
+- Overview puts cash flow and recent activity alongside net worth on wide screens. Chart ticks now follow the plotted values as the card resizes.
+- On phones, open **Filters** beside transaction search. Available purchase and posting times remain separate. When neither is available, expand the timing note for details.
+- Select any part of an account row to manage it. Open **Transfers & duplicates → Assign / review accounts** to see transfer approvals.
+- Planning pages share navigation on desktop and mobile. Settings groups personal preferences and backups separately from integrations. Merchant review, investment imports and review queues use more of the available width.
+
 ## 2027-01-02 - Reports
 
 Read cash flow, income and net spending together for the selected dates. Open **Review & data quality** for transaction checks, balance differences and Amazon receipts. On phones, breakdown rows show each share below the amount. A single debt fits in one row in **Both** mode. A successful date change clears an earlier date request error.
