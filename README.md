@@ -80,9 +80,11 @@ Stop Maal and [back up the workspace](docs/SETUP.md#backups). From your existing
 3. Apply edits to one month, through December or to the full year. Annual always means the full calendar year. Maal keeps months outside your selection fixed, then divides the rest over the selected months. Earlier months in that range get any remaining whole dollars. A single eligible recurring pay plan covering the year links automatically. You can still adjust one payday from Overview.
 4. For optional setup, open [**Settings → Preferences → Budget settings → Manage**](docs/screenshots/budget-settings.jpg) for the year. You can name an allowance, select its account or expand **Opening balances & bill dates**. Enter a January balance, monthly funding day and next bill to see how much you could have by its due date. If you exclude these funds from emergency cash, keep them out of your manual reserve to avoid counting them twice. No funds are transferred.
 
-**Monthly spending limit** covers flexible costs such as food, local transportation, memberships and household purchases. Select **What’s included?** in a future month to compare the limit with all planned spending. In the current month, **Left this month** deducts posted spending and pending charges. Merchant refunds reduce the matching cost. Business costs and general reimbursements stay separate.
+**Spending** compares the six spending groups below with their monthly targets. Merchant refunds reduce the matching cost. Income, savings (including Vacation and Charity), business costs and general reimbursements stay separate. If a group is over its limit, choose **Over budget** to see just the groups that need attention. A group can be within budget even when one of its subcategories is over.
 
-Select a group name or **Posted** amount to see its breakdown. Select a subcategory to filter the transactions, then select **Total** to see them all again. Select a **Planned** amount to edit it.
+Tap anywhere on a group to see posted transactions and exact totals. Expand **Subcategories** and select a line to filter the list. Select **Total** to see the whole group again. Choose **Largest** to find the biggest charges or refunds. Open a transaction to check its details and use the back link to return to the same list. Use **Edit plan** to change targets.
+
+**Flexible spending left** covers a separate limit for costs such as food, local transportation, memberships and household purchases. It deducts pending charges as well as posted spending. Select **View spending** to check those entries or **What’s included?** in a future month to compare the limit with all planned spending.
 
 | Group | How it works |
 | --- | --- |

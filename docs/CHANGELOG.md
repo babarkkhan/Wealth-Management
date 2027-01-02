@@ -1,5 +1,11 @@
 # Wealth Management changelog
 
+## 2027-01-02 - Monthly budget
+
+- See the amount left or over for each spending group. Choose **Over budget** to focus on groups above their monthly limit.
+- Open a group or subcategory to check individual charges, refunds, dates and accounts. Sort by **Largest** or **Newest** and return from a transaction without losing the selection.
+- Income and savings appear separately. Spending groups use posted activity. The flexible spending limit also accounts for pending charges.
+
 ## 2027-01-02 - Everyday workspace
 
 - Overview puts cash flow and recent activity alongside net worth on wide screens. Chart ticks now follow the plotted values as the card resizes.

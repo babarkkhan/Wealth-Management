@@ -32,3 +32,30 @@ assert.equal(single.rows['2027-06'].ira,0);
 assert.equal(single.annual.child3,1340);
 assert.equal(plan.rows['2027-07'].child3,100);
 console.log('Budget columns, annual remainders, proportional splits and education edits passed.');
+
+// Group totals include refunds but exclude pending entries, income and savings.
+const key='2027-01';
+const month={groups:{education:'500.01',food:'-1.25',bills:'8.50',income:'7500',savings:'1900'},
+ pending:{everyday:'100'}};
+const data={simple:{months:{[key]:month},as_of:'2027-01-10'},layout:{
+ groups:[...layout.groups,['food','Food',[['dining','Dining']]],['bills','Bills',[['insurance','Insurance']]]],
+ lines:{[key]:{...plan.rows[key],dining:100,insurance:0}}}};
+let review=context.planComparison(data,key);
+assert.equal(review.total.planned,600);
+assert.equal(review.total.amount,50726);
+assert.equal(review.over.map(r=>r.id).join(','),'education,bills');
+assert.equal(review.other.length,2);
+context.budgetMoney=n=>'$'+n;
+context.cash=n=>'$'+n.toFixed(2);
+assert.equal(context.planDifference(review.over[0],false),'$0.01 over');
+assert.equal(context.planDifference(review.total,false,true),'$92.74 left');
+assert.equal(context.planDifference(review.total,true,true),'$92.74 under');
+assert.equal(context.planDifference({planned:0,amount:0},false),'No budget');
+assert.equal(context.planDifference({planned:20,amount:2000},false),'At budget');
+assert.equal(context.planDifference({planned:null,amount:2000},false),'');
+month.partial=true;
+assert.equal(context.planComparison(data,key).over.length,0);
+month.partial=false;
+data.simple.as_of='2026-12-31';
+assert.equal(context.planComparison(data,key).over.length,0);
+console.log('Posted group comparisons, partial data and future plans passed.');

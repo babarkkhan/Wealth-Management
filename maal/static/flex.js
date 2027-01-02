@@ -55,12 +55,58 @@ function planHistory(data){
   return `<button class="sf-line" data-plan-group="${id}" data-period="${period}"><span>${name}</span><b>${budgetMoney(total.amount/100)}</b>${icon('arrow')}</button>`;
  }).join('')}</details>`;
 }
-function planReview(data,key){
- const {layout,simple}=data,month=simple.months[key],future=key>simple.as_of.slice(0,7);
- return '<div class="sf-review-head"><span>Monthly plan</span><span>Planned</span><span>Posted</span></div>'+layout.groups.map(([id,label,items])=>{
-  const amount=planSum(layout.lines[key],items.map(([k])=>k));
-  return `<div class="sf-review-row"><button data-plan-group="${id}">${icon('arrow')}${label}</button><button data-simple-edit="${id}" aria-label="Edit ${label}">${budgetMoney(amount)}</button><button data-plan-group="${id}" aria-label="View ${label} activity">${budgetMoney(future?null:month.groups[id]||0)}</button></div>`;
- }).join('');
+// Compare posted group activity in cents. Income and savings are not spending limits.
+function planComparison(data,key){
+ const {layout,simple}=data,month=simple.months[key],asOf=simple.as_of.slice(0,7);
+ const future=key>asOf;
+ const rows=layout.groups.map(([id,label,items])=>{
+  const planned=planSum(layout.lines[key],items.map(([k])=>k));
+  const amount=Math.round(Number(month.groups[id]||0)*100);
+  return {id,label,planned,amount};
+ });
+ const spending=rows.filter(r=>!['income','savings'].includes(r.id));
+ const total=spending.reduce((t,r)=>({planned:t.planned+r.planned,amount:t.amount+r.amount}),{planned:0,amount:0});
+ const over=future||month.partial?[]:spending.filter(r=>r.amount>r.planned*100);
+ return {spending,over,total,other:rows.filter(r=>!spending.includes(r)),future,past:key<asOf,partial:month.partial};
+}
+function planDifference(r,past,exact=false){
+ if(r.planned==null)return '';
+ const left=r.planned*100-r.amount;
+ if(!r.planned&&!r.amount)return 'No budget';
+ if(!left)return 'At budget';
+ const money=exact||Math.abs(left)<100?cash:budgetMoney;
+ const value=money(Math.abs(left)/100);
+ return left<0?value+' over':value+(past?' under':' left');
+}
+function planReview(data,key,pool){
+ const {spending,over,total,other,future,past,partial}=planComparison(data,key);
+ const diff=r=>future?'':partial?'Incomplete':planDifference(r,past);
+ const isOver=r=>!future&&!partial&&r.amount>r.planned*100;
+ const item=r=>{
+  const expense=spending.includes(r);
+  const badge=expense?diff(r):'';
+  return `<button class="sf-target" data-plan-group="${r.id}" aria-haspopup="dialog" data-over="${expense&&isOver(r)}">
+   <span class="sf-target-title">${esc(r.label)}</span>
+   ${badge?`<span class="sf-status">${badge}</span>`:''}
+   <span class="sf-target-values">${future?'':budgetMoney(r.amount/100)+' posted · '}${budgetMoney(r.planned)} planned</span>
+   ${expense&&!future&&!partial?budgetMeter({budget:r.planned,actual:r.amount/100}):''}
+   ${icon('arrow')}</button>`;
+ };
+ return `<section class="card sf-spending">
+  <div class="sf-spending-head" data-over="${isOver(total)}">
+   <h2>${future?'Planned spending':'Spending'}</h2><strong>${future?budgetMoney(total.planned):diff(total)}</strong>
+   ${future?'':`<span>${budgetMoney(total.amount/100)} posted of ${budgetMoney(total.planned)} planned</span>`}
+  </div>
+  ${over.length?`<div class="sf-switch" role="group" aria-label="Spending groups">
+   <button data-sf-filter="all" aria-pressed="true">All groups</button>
+   <button data-sf-filter="over" aria-pressed="false">Over budget (${over.length})</button>
+  </div>`:''}
+  <div class="sf-targets">${spending.map(item).join('')}</div>
+ </section>
+ <div class="sf-aside"><section class="card sf-plan">
+  <h2>Income &amp; savings</h2>${other.map(item).join('')}
+  ${simpleBalance(data.simple.months[key].plan.left)}
+ </section>${pool}</div>`;
 }
 function planActivity(id,period=budgetMonth){
  let data=budgetCache.data,filter='all',limit=40;
@@ -73,30 +119,48 @@ function planActivity(id,period=budgetMonth){
  <div role="status" class="sf-saved"></div><div class="sf-detail-body"></div></section>`);
  const root=$('#sf-activity'),body=root.querySelector('.sf-detail-body'),picker=root.querySelector('select');
  picker.value=period;
+ let largest=false;
+ $('#modal').scrollTop=0;
  function draw(){
   const edit=root.querySelector('[data-simple-edit]');
   if(edit)edit.hidden=period!==budgetMonth;
   const {lines,total,records,names,partial}=planRollup(data,period,id);
-  const future=period>localDate().slice(0,period.length===4?4:7);
+  const today=data.simple?.as_of||localDate(),current=today.slice(0,period.length);
+  const future=period>current;
   if(!lines.some(r=>r.key===filter))filter='all';
+  const selected=lines.find(r=>r.key===filter)||total;
   const showPlan=total.planned!==null;
+  const compare=showPlan&&!future&&!partial&&id!=='income'&&id!=='savings';
+  const status=r=>compare&&r.planned!==null?`<span class="sf-status" data-over="${r.amount>r.planned*100}">${planDifference(r,period<current,true)}</span>`:'';
   const row=r=>`<button class="sf-split" data-line="${r.key}" aria-pressed="${r.key===filter}">
-   <span>${esc(r.name)}${r.count?' <small>('+r.count+')</small>':''}</span>
-   ${showPlan?'<span>'+budgetMoney(r.planned)+'</span>':''}<b>${budgetMoney(future?null:r.amount/100)}</b></button>`;
-  const matches=planPostings().filter(t=>records.has(t.id)&&(filter==='all'||records.get(t.id).key===filter)).sort((a,b)=>b.date.localeCompare(a.date));
-  body.innerHTML=`<div class="sf-breakdown ${showPlan?'':'sf-no-plan'}">
+   <span>${esc(r.name)}${r.count?' <small>('+r.count+')</small>':''}${status(r)}</span>
+   ${showPlan?'<span>'+budgetMoney(r.planned)+'</span>':''}<b>${future?'—':cash(r.amount/100)}</b></button>`;
+  const matches=planPostings().filter(t=>records.has(t.id)&&(filter==='all'||records.get(t.id).key===filter));
+  const size=t=>Math.abs(Number(records.get(t.id).amount));
+  matches.sort((a,b)=>(largest?size(b)-size(a):0)||b.date.localeCompare(a.date));
+  const visible=lines.filter(r=>showPlan||r.count);
+  const expanded=body.querySelector('details')?.open??visible.length<=4;
+  body.innerHTML=`<details class="sf-lines" ${expanded?'open':''}>
+  <summary>Subcategories${filter==='all'?'':' · '+esc(selected.name)}</summary>
+  <div class="sf-breakdown ${showPlan?'':'sf-no-plan'}">
   <div class="sf-split"><span>Subcategory</span>${showPlan?'<span>Planned</span>':''}<span>Posted</span></div>
-  ${row(total)}${lines.filter(r=>showPlan||r.count).map(row).join('')}</div>
+  ${row(total)}${visible.map(row).join('')}</div></details>
   ${partial?'<p class="warning">Missing conversions. Totals are incomplete.</p>':''}
   ${id==='savings'?'<p class="help">Posted amounts include trips and giving. Savings transfers stay outside spending.</p>':''}
-  <div class="sf-matches"><h3>${matches.length} transaction${matches.length===1?'':'s'}</h3>
+  <div class="sf-matches">
+  <div class="sf-ledger-head">
+   <h3 tabindex="-1">${esc(filter==='all'?'All':selected.name)} · ${matches.length} transaction${matches.length===1?'':'s'}</h3>
+   ${matches.length>1?`<select data-order aria-label="Sort transactions"><option value="date">Newest</option><option value="size" ${largest?'selected':''}>Largest</option></select>`:''}
+  </div>
+  ${future?'':`<div class="sf-net"><span>Net posted <b>${cash(selected.amount/100)}</b></span>${status(selected)}</div>`}
   ${matches.slice(0,limit).map(t=>{
-   const d=records.get(t.id);
+   const d=records.get(t.id),account=state.accounts.find(a=>a.id===t.account_id);
    const options=d.choices.length?`<select aria-label="Budget line for ${esc(t.description)}" data-refine="${esc(t.id)}">
     <option value="">Group only</option>${d.choices.map(k=>`<option value="${k}" ${d.line===k?'selected':''}>${esc(names.get(k))}</option>`).join('')}</select>`:'';
+   const signed=Number(d.amount)*(id==='income'?1:-1);
    return `<article><button data-posting="${esc(t.receiptParent||t.id)}"><strong>${esc(t.description)}</strong>
-   <b class="${Number(t.amount)<0?'sf-outflow':''}">${planTransactionMoney(t)}</b>
-   <small>${esc(t.date)} · ${esc(!options&&d.line?names.get(d.line):t.category)}</small></button>${options}</article>`;
+   <b class="${signed<0?'sf-outflow':'sf-inflow'}">${cash(signed)}</b>
+   <small>${wealthDate(t.date)} · ${esc(account?.name||'')} · ${t.kind==='refund'?'Refund · ':''}${esc(!options&&d.line?names.get(d.line):t.category)}${account&&account.currency!=='USD'?' · '+cash(t.amount,account.currency):''}</small>${icon('arrow')}</button>${options}</article>`;
   }).join('')||'<p class="subtle">No posted transactions for this selection.</p>'}
   ${matches.length>limit?'<button class="secondary" data-show-more>Show more</button>':''}</div>`;
  }
@@ -106,16 +170,42 @@ function planActivity(id,period=budgetMonth){
  }
  root.addEventListener('click',event=>{
   const b=event.target.closest('button');if(!b)return;
-  if(b.dataset.posting){closeModal();transactionModal(b.dataset.posting);return;}
+  if(b.dataset.posting){
+   const dialog=$('#modal'),prior=dialog.scrollTop;
+   transactionModal(b.dataset.posting);
+   const form=$('#transaction-form');
+   if(!form)return;
+   const back=document.createElement('button');
+   back.className='link-button sf-return';
+   back.textContent='‹ Back to '+label;
+   back.onclick=()=>{
+    if(data.revision!==state.revision){formError(Error('Activity changed. Reopen this group to continue.'));return;}
+    $('#modal-title').textContent=label;
+    back.remove();form.replaceWith(root);
+    $('#form-error')?.classList.add('hidden');
+    dialog.scrollTop=prior;
+    b.focus({preventScroll:true});
+   };
+   form.before(back);
+   dialog.scrollTop=0;
+   back.focus();
+   return;
+  }
   if(b.dataset.line){
    filter=filter===b.dataset.line?'all':b.dataset.line;limit=40;draw();
    body.querySelector('[data-line="'+filter+'"]')?.focus({preventScroll:true});
-   if(filter!=='all')body.querySelector('.sf-matches h3')?.scrollIntoView({block:'nearest'});
+   body.querySelector('details').open=true;
+   if(filter!=='all')body.querySelector('.sf-matches article')?.scrollIntoView({block:'nearest'});
   }
   if('showMore' in b.dataset){limit+=40;draw();}
  });
  root.addEventListener('change',async event=>{
   const input=event.target,uid=input.dataset.refine;
+  if(input.hasAttribute('data-order')){
+   largest=input.value==='size';limit=40;draw();
+   body.querySelector('[data-order]')?.focus({preventScroll:true});
+   return;
+  }
   const next=input===picker?picker.value:period;
   const key=next.slice(0,4),prior=$('#modal').scrollTop;
   busy(true);
@@ -157,7 +247,7 @@ function simpleBalance(value){
 }
 function simpleBudget(y,month){
  if(showEmergency)requestAnimationFrame(()=>document.querySelector('.sf-emergency')?.scrollIntoView({block:'start'}));
- const s=y.simple,c=s.config,r=s.months[month.month],a=c.months[month.month],p=r.plan;
+ const s=y.simple,c=s.config,r=s.months[month.month],a=c.months[month.month];
  const future=month.month>s.as_of.slice(0,7),posted=Number(r.spent.everyday||0),pending=Number(r.pending.everyday||0);
  const next=Object.entries(c.bills).filter(([k,b])=>b.date>=s.as_of).sort((a,b)=>a[1].date.localeCompare(b[1].date))[0];
  const tabs=Object.keys(s.months).map((key,i)=>{
@@ -174,21 +264,20 @@ function simpleBudget(y,month){
    <span>${future?'January opening':'Fund balance'} <b>${budgetMoney(future?c.opening[f]||0:info.balance)}</b></span>
    ${bill?`<small>${wealthDate(bill.date,true)} · ${budgetMoney(bill.amount)}</small>`:''}</button>`;
  };
+ const pool=`<section class="card sf-pool">
+ <h2>${future?'Flexible spending limit':Number(r.left)<0?'Over flexible limit':'Flexible spending left'}</h2>
+ <button class="sf-value" data-simple-activity="everyday">${budgetMoney(Math.abs(Number(r.left)))} ${icon('arrow')}</button>
+ <div class="sf-meter">${future?'':budgetMeter({budget:a.everyday,actual:posted+pending})}</div>
+ <div class="sf-stats">${(future?[['Weekly pace',Number(a.everyday)*12/52],['Annual limit',s.annual.everyday]]:[['Spent',posted],['Pending',pending],['Monthly limit',a.everyday]]).map(([name,v])=>`<div><span>${name}</span><b>${budgetMoney(v)}</b></div>`).join('')}</div>
+ <button class="link-button" data-simple-activity="everyday">${future?'What’s included?':'View spending'} ${icon('arrow')}</button>
+ </section>`;
  return `<div class="bm sf">
  <div class="budget-toolbar"><div class="section-actions"><button class="secondary" aria-label="Previous month" data-budget-step="-1">‹</button>
  <input aria-label="Budget month" id="budget-month" type="month" min="1900-01" max="2100-12" value="${month.month}">
  <button class="secondary" aria-label="Next month" data-budget-step="1">›</button></div>
  <button class="primary" data-simple-edit>${icon('edit')} Edit plan</button></div>
- <div class="sf-top">
- <section class="card sf-pool">
- <h2>${future?'Monthly spending limit':Number(r.left)<0?'Over monthly limit':'Left this month'}</h2>
- <button class="sf-value" data-simple-activity="everyday">${budgetMoney(Math.abs(Number(r.left)))} ${icon('arrow')}</button>
- <div class="sf-meter">${future?'':budgetMeter({budget:a.everyday,actual:posted+pending})}</div>
- <div class="sf-stats">${(future?[['Weekly pace',Number(a.everyday)*12/52],['Annual limit',s.annual.everyday]]:[['Spent',posted],['Pending',pending],['Monthly limit',a.everyday]]).map(([name,v])=>`<div><span>${name}</span><b>${budgetMoney(v)}</b></div>`).join('')}</div>
- <button class="link-button" data-simple-activity="everyday">${future?'What’s included?':'View spending'} ${icon('arrow')}</button>
- </section>
- <section class="card sf-plan">${planReview(y,month.month)}${simpleBalance(p.left)}</section></div>
  ${r.unknown||r.partial||s.account_missing?`<div class="warning">${r.partial?'Missing conversions. ':''}${s.account_missing?'Check the allowance account. ':''}${r.unknown?`<button class="link-button" data-budget-review="transactions" data-mode="review">Review unclassified activity (${r.unknown})</button>`:''}</div>`:''}
+ <div class="sf-top">${planReview(y,month.month,pool)}</div>
  <div class="bm-head"><h2>Annual funds</h2></div>
  ${next?`<div class="sf-next">Next · ${simpleFields[next[0]]} · ${wealthDate(next[1].date,true)} · ${Number(s.gaps[next[0]])>0?budgetMoney(s.gaps[next[0]])+' needed':'Covered on schedule'}</div>`:''}
  <div class="sf-funds">${simpleFunds.map(fund).join('')}</div>
@@ -457,6 +546,11 @@ document.addEventListener('click',e=>{
  if(button.dataset.page==='budget')showEmergency=button.classList.contains('home-fund');
  if(button.dataset.planSettings)planSettings(button.dataset.planSettings);
  if('simpleEdit' in button.dataset)simpleEditor(button.dataset.simpleEdit);
+ if(button.dataset.sfFilter){
+  const section=button.closest('.sf-spending');
+  section.querySelectorAll('[data-sf-filter]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
+  section.querySelectorAll('[data-plan-group]').forEach(el=>el.hidden=button.dataset.sfFilter==='over'&&el.dataset.over!=='true');
+ }
  if(button.dataset.planGroup)planActivity(button.dataset.planGroup,button.dataset.period);
  if(button.dataset.simpleActivity)simpleActivity(button.dataset.simpleActivity);
  if(button.dataset.simpleMonth){budgetMonth=button.dataset.simpleMonth;simpleStarted=true;setPage('budget');}
